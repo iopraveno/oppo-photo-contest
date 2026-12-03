@@ -119,6 +119,12 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0
 .hero-meta { margin-top: 44px; font-size: 15px; color: rgba(255, 255, 255, 0.75); }
 .hero-credit { position: absolute; right: var(--gutter); bottom: 16px; font-size: 12px; color: rgba(255, 255, 255, 0.55); }
 @media (max-width: 640px) { .hero-credit { display: none; } .hero-content { padding-bottom: 40px; } }
+.hero-ended { display: inline-flex; align-items: center; gap: 10px; margin: 0; padding: 8px 16px 8px 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.28); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); font-size: 15px; font-weight: 700; letter-spacing: 0.01em; color: var(--white); }
+.hero-ended-dot { width: 10px; height: 10px; border-radius: 50%; background: #f07c2e; box-shadow: 0 0 0 4px rgba(240, 124, 46, 0.25); flex: none; }
+.hero-stats { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 44px 0 0; }
+.hero-stats > div { display: flex; align-items: baseline; gap: 8px; }
+.hero-stats dt { font-size: clamp(28px, 3.4vw, 40px); font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
+.hero-stats dd { margin: 0; font-size: 15px; color: rgba(255, 255, 255, 0.75); }
 .hero-fallback { position: absolute; inset: 0; background: radial-gradient(ellipse at 70% 30%, #3a2a1a 0%, #141414 55%, #0b0b0b 100%); }
 
 /* How to enter */
@@ -548,3 +554,18 @@ table.prizes .now { display: inline-block; margin-left: 10px; font-size: 14px; f
 /* Survey (/dotaznik) paints the whole page, overscroll included. Its own styles: app/dotaznik/survey.module.css */
 html:has([data-survey]), body:has([data-survey]) { background: #123b24; }
 html:has([data-anketa]), body:has([data-anketa]) { background: #f7f7f9; }
+
+/* Invite-only preview (/setkani, /setkani/pripominka): own minimal chrome, no contest header */
+.sk { min-height: 100vh; background: radial-gradient(ellipse at 80% -10%, #3a2a1a 0%, #141414 46%, #0b0b0b 100%); color: var(--white); padding-bottom: clamp(48px, 8vw, 96px); }
+.sk-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 28px; padding-bottom: 28px; }
+.sk-top-label { display: inline-flex; align-items: center; font-size: 13px; color: #9a958c; }
+.sk-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #f07c2e; margin: 0 10px; }
+.sk-inner { max-width: 720px; padding-top: clamp(16px, 5vw, 56px); }
+.sk-card .alert { margin: 0 0 20px; }
+.sk-kicker { margin: 0 0 10px; font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #b5531a; }
+.sk-note { margin: 22px 0 0; max-width: 40em; }
+.sk-program { margin-top: 32px; }
+.sk-program h2 { font-size: 20px; margin: 0 0 6px; }
+.sk-program ol { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.sk-program li { display: grid; grid-template-columns: 64px 1fr; gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 15px; color: var(--ink-2); }
+.sk-program li span { font-weight: 700; color: #b5531a; }

@@ -41,7 +41,8 @@ export default async function GalleryPage({ searchParams }: { searchParams: Sear
           </div>
           <p className="lead">
             {stats.photos} {plural(stats.photos, 'fotka', 'fotky', 'fotek')} od {stats.entrants}{' '}
-            {plural(stats.entrants, 'autora', 'autorů', 'autorů')}. Každé fotce můžeš dát jeden hlas, fotek ale můžeš podpořit kolik chceš.
+            {plural(stats.entrants, 'autora', 'autorů', 'autorů')}.
+            {phase === 'ended' ? ' Soutěž skončila a hlasování je uzavřené.' : ' Každé fotce můžeš dát jeden hlas, fotek ale můžeš podpořit kolik chceš.'}
           </p>
         </div>
         {phase !== 'ended' && (

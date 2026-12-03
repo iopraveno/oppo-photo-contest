@@ -45,6 +45,14 @@ export async function requirePhotowalkAdmin(): Promise<SessionUser> {
   return user;
 }
 
+/** The closed preview (/admin/setkani) is run by the same people as the photo walk. */
+export async function requireSetkaniAdmin(): Promise<SessionUser> {
+  const user = await getUser();
+  if (!user) redirect(`/prihlaseni?next=${encodeURIComponent('/admin/setkani')}`);
+  if (!isPhotowalkAdminEmail(user.email)) redirect('/bez-pristupu');
+  return user;
+}
+
 export async function requireSurveyAdmin(): Promise<SessionUser> {
   const user = await getUser();
   if (!user) redirect(`/prihlaseni?next=${encodeURIComponent('/admin/dotaznik')}`);

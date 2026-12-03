@@ -2,8 +2,8 @@
 
 import { usePathname } from 'next/navigation';
 
-// Pages with their own full-screen look (the survey) render without the contest header and footer.
-const BARE = ['/dotaznik'];
+// Pages with their own full-screen look (the survey, the invite-only preview) render without the contest header and footer.
+const BARE = ['/dotaznik', '/setkani'];
 
 export default function SiteChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || '';

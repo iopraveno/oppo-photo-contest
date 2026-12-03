@@ -4,6 +4,7 @@ import { formatResponseAnswer, labelOf, type Answers } from '@/lib/survey';
 import { listResponses, sourceLabel, versionByExport } from '@/lib/survey-data';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { PHOTOWALK } from '@/lib/config';
+import { finalAnswer, listInvites } from '@/lib/setkani';
 
 function csv(rows: (string | number | boolean | null | undefined)[][]) {
   return rows
@@ -15,9 +16,9 @@ export async function GET(request: NextRequest) {
   const user = await getUser();
   const typ = request.nextUrl.searchParams.get('typ');
   const survey = versionByExport(typ);
-  const type = survey ? 'survey' : typ === 'hlasy' ? 'hlasy' : typ === 'photowalk' ? 'photowalk' : 'fotky';
+  const type = survey ? 'survey' : typ === 'hlasy' ? 'hlasy' : typ === 'photowalk' ? 'photowalk' : typ === 'setkani' ? 'setkani' : 'fotky';
   const allowed =
-    type === 'photowalk' ? isPhotowalkAdminEmail(user?.email) : type === 'survey' ? isSurveyAdminEmail(user?.email) : isAdminEmail(user?.email);
+    type === 'photowalk' || type === 'setkani' ? isPhotowalkAdminEmail(user?.email) : type === 'survey' ? isSurveyAdminEmail(user?.email) : isAdminEmail(user?.email);
   if (!user || !allowed) return new NextResponse('Forbidden', { status: 403 });
   const supabase = createAdminClient();
   let body: string;
@@ -92,6 +93,14 @@ export async function GET(request: NextRequest) {
         s.attendance === 'yes' ? 'dorazi' : s.attendance === 'no' ? 'nedorazi' : '', s.attendance_at ?? '', s.reminder_sent_at ?? '',
       ]),
     ]);
+  } else if (type === 'setkani') {
+    const ans = (a: string | null) => (a === 'yes' ? 'prijde' : a === 'no' ? 'neprijde' : '');
+    body = csv([
+      ['jmeno', 'email', 'zdroj', 'pozvanka_odeslana', 'odpoved_pozvanka', 'odpoved_pozvanka_cas', 'pripominka_odeslana', 'odpoved_pripominka', 'odpoved_pripominka_cas', 'plati'],
+      ...(await listInvites()).map((i) => [
+        i.name, i.email, i.source, i.invite_sent_at ?? '', ans(i.rsvp), i.rsvp_at ?? '', i.reminder_sent_at ?? '', ans(i.reconfirm), i.reconfirm_at ?? '', ans(finalAnswer(i)),
+      ]),
+    ]);
   } else if (type === 'fotky') {
     const { data } = await supabase.from('entry_scores').select('*').order('votes', { ascending: false });
     body = csv([
@@ -122,7 +131,7 @@ export async function GET(request: NextRequest) {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
       'Content-Disposition': `attachment; filename="${
-        survey ? survey.file : type === 'photowalk' ? 'photowalk-prihlasky' : `lovci-svetla-${type}`
+        survey ? survey.file : type === 'photowalk' ? 'photowalk-prihlasky' : type === 'setkani' ? 'ukazka-novinek-hoste' : `lovci-svetla-${type}`
       }.csv"`,
     },
   });

@@ -97,6 +97,32 @@ export const PHOTOWALK = {
   ],
 } as const;
 
+// Closed preview of unreleased phones for invited guests. Hidden pages /setkani and /setkani/pripominka, admin /admin/setkani.
+// The devices are pre-production samples: the texts never name them, they only say it is something nobody has seen yet.
+export const SETKANI = {
+  // Stored with every invite, so a future meeting can reuse the same table.
+  slug: 'novinky-2026-12-20',
+  title: 'Uzavřená ukázka novinek OPPO',
+  // Prague time (CET, UTC+1 in December).
+  start: '2026-12-20T14:00:00+01:00',
+  end: '2026-12-20T16:00:00+01:00',
+  place: PHOTOWALK.place,
+  address: PHOTOWALK.address,
+  transport: PHOTOWALK.transport,
+  mapsUrl: PHOTOWALK.mapsUrl,
+  // For guests on the day: running late, can't find the place, can't come.
+  contactPhone: PHOTOWALK.contactPhone,
+  // Shown in the e-mails and on the pages; keep it vague on purpose.
+  program: [
+    { time: '14:00', title: 'Sraz, káva a krátké představení' },
+    { time: '14:20', title: 'Novinky v ruce: zkoušíte sami, ptáte se na cokoli' },
+    { time: '15:15', title: 'Povídání: co se vám líbí, co byste změnili a co doporučíte' },
+    { time: '16:00', title: 'Konec' },
+  ],
+  // Pre-production samples: no photos or videos of the devices.
+  noPhotos: true,
+} as const;
+
 // Organizer of the contest and controller of personal data (from ARES).
 export const ORGANIZER = {
   name: 'Jswin s.r.o.',

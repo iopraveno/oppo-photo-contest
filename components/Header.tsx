@@ -1,10 +1,12 @@
 import Link from 'next/link';
 import { getUser, isAdminEmail, isPhotowalkAdminEmail, isSurveyAdminEmail } from '@/lib/auth';
+import { getPhase } from '@/lib/contest';
 import Logo from './Logo';
 import HeaderShell from './HeaderShell';
 
 export default async function Header() {
   const user = await getUser();
+  const ended = getPhase() === 'ended';
   return (
     <HeaderShell>
       <div className="container header-inner">
@@ -12,17 +14,18 @@ export default async function Header() {
         <nav className="nav" aria-label="Hlavní navigace">
           <Link href="/galerie">Galerie</Link>
           <Link href="/zebricek" className="nav-wide">Žebříček</Link>
-          <Link href="/#temata" className="nav-wide">Témata</Link>
+          {!ended && <Link href="/#temata" className="nav-wide">Témata</Link>}
           <Link href="/pravidla" className="nav-wide">Pravidla</Link>
           {user && isAdminEmail(user.email) && <Link href="/admin">Admin</Link>}
           {user && !isAdminEmail(user.email) && isPhotowalkAdminEmail(user.email) && <Link href="/admin/photowalk">Photo walk</Link>}
+          {user && !isAdminEmail(user.email) && isPhotowalkAdminEmail(user.email) && <Link href="/admin/setkani">Ukázka novinek</Link>}
           {user && !isAdminEmail(user.email) && isSurveyAdminEmail(user.email) && <Link href="/admin/dotaznik">Dotazník</Link>}
           {user ? (
             <form action="/odhlasit" method="post">
               <button type="submit" title={user.email}>Odhlásit</button>
             </form>
           ) : (
-            <Link href="/prihlaseni" className="nav-cta">Hlasovat</Link>
+            <Link href={ended ? '/zebricek' : '/prihlaseni'} className="nav-cta">{ended ? 'Výsledky' : 'Hlasovat'}</Link>
           )}
         </nav>
       </div>

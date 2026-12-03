@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { pageMeta } from '@/lib/seo';
 import Link from 'next/link';
 import { getEntries, getStats } from '@/lib/data';
-import { plural } from '@/lib/contest';
+import { getPhase, plural } from '@/lib/contest';
 import PrizeTable from '@/components/PrizeTable';
 
 export const dynamic = 'force-dynamic';
@@ -14,18 +14,19 @@ export const metadata: Metadata = pageMeta({
 
 export default async function LeaderboardPage() {
   const [entries, stats] = await Promise.all([getEntries({ sort: 'top', limit: 30 }), getStats()]);
+  const ended = getPhase() === 'ended';
 
   return (
     <section className="section-tight">
       <div className="container">
         <div className="section-head">
           <div>
-            <h1 className="h2">Kdo zrovna vede</h1>
+            <h1 className="h2">{ended ? 'Konečné pořadí' : 'Kdo zrovna vede'}</h1>
           </div>
           <p className="lead">
             {stats.photos} {plural(stats.photos, 'fotka', 'fotky', 'fotek')}, {stats.entrants}{' '}
             {plural(stats.entrants, 'soutěžící', 'soutěžící', 'soutěžících')}, {stats.votes} {plural(stats.votes, 'hlas', 'hlasy', 'hlasů')}.
-            Pořadí se mění každou minutu.
+            {ended ? 'Soutěž skončila, hlasování je uzavřené.' : 'Pořadí se mění každou minutu.'}
           </p>
         </div>
         <PrizeTable entrants={stats.entrants} />

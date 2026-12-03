@@ -23,6 +23,9 @@ Web fotosoutěže pro Instagram. Soutěžící dají fotku na Instagram s **#OPP
 | `/admin/photowalk` | Přihlášky na photo walk: potvrzení místa, uvolnění, odmítnutí, export CSV |
 | `/dotaznik` | Dotazník o širokých telefonech: jen klikání, jedna otázka na obrazovku, na konci volitelná pozvánka na osobní setkání (bez hlavičky a patičky soutěže) |
 | `/admin/dotaznik` | Odpovědi z dotazníku: grafy, filtry, zdroje odkazů, kandidáti na setkání, tabulka, export CSV |
+| `/setkani` | Skrytá stránka pozvánky na uzavřenou ukázku novinek: host odpoví přes osobní odkaz z e-mailu (mimo vyhledávače) |
+| `/setkani/pripominka` | Druhé potvrzení účasti z připomínky |
+| `/admin/setkani` | Hosté ukázky novinek: seznam, rozeslání pozvánek a připomínek, odpovědi, export CSV |
 
 ## Spuštění krok za krokem
 
@@ -101,6 +104,27 @@ Spuštění:
 3. Redeploy. Admin ukáže červené upozornění, dokud SMTP chybí.
 
 Datum, kapacita, uzávěrka přihlášek, program a zastávky jsou v `lib/config.ts` (`PHOTOWALK`). Obrázky jsou v `public/img/photowalk/`, verze pro e-maily v `public/img/photowalk/email/` (používá je i pozvánka).
+
+## Uzavřená ukázka novinek (skryté stránky /setkani)
+
+Pozvánka na uzavřenou ukázku dvou nevydaných telefonů (vývojové vzorky) pro vybrané hosty. Texty novinky nepojmenovávají, říkají jen, že jde o něco, co zatím skoro nikdo neviděl. Stránky nejsou nikde odkázané, vyhledávače je neindexují (`noindex` a `robots.txt`) a bez osobního odkazu z e-mailu se na ně nedá dostat.
+
+Jak to funguje:
+
+1. V `/admin/setkani` vložíš hosty (každý na řádek, stačí e-mail), případně jedním tlačítkem přidáš účastníky photo walku nebo zájemce o setkání z dotazníků.
+2. **Poslat pozvánku**: každý host dostane e-mail s osobním odkazem na `/setkani`, kde jedním klepnutím odpoví **Ano, přijdu** / **Nemůžu**.
+3. Pár dní před akcí **Poslat připomínku**: odejde jen těm, kdo řekli ano. Ti na `/setkani/pripominka` potvrdí ještě jednou, nebo účast zruší.
+4. Platí vždy poslední odpověď. Kdo se ozve telefonem, tomu odpověď nastavíš v adminu (Označit: přijde / nepřijde). Export hostů je v CSV.
+
+Odkazy v e-mailech nic neukládají samy o sobě (e-mailové skenery odkazy otevírají), odpověď se uloží až po klepnutí na tlačítko na stránce. Testovací e-maily z adminu otevřou ukázkovou stránku `?t=ukazka`, která nic neukládá.
+
+Spuštění:
+
+1. **Supabase → SQL Editor**: vlož obsah `supabase/setkani.sql` → Run (tabulka `setkani_invites`).
+2. E-maily jdou přes stejné SMTP jako photo walk. Přístup do adminu mají stejní lidé jako do `/admin/photowalk` (`ADMIN_EMAILS` a `PHOTOWALK_ADMIN_EMAILS`).
+3. Nepovinné: `SETKANI_NOTIFY_EMAILS` (jinak se použije `PHOTOWALK_NOTIFY_EMAILS`) pro upozornění, když si host odpověď rozmyslí.
+
+Datum, čas, místo, telefon, program a poznámka o focení vzorků jsou v `lib/config.ts` (`SETKANI`).
 
 ## Lokální vývoj
 

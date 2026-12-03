@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { CONTEST, instagramProfileUrl } from '@/lib/config';
-import { clockTime, getPhase, longDate } from '@/lib/contest';
+import { clockTime, getPhase, longDate, plural } from '@/lib/contest';
 import { getEntries, getStats, getVotedEntryIds } from '@/lib/data';
 import { getUser } from '@/lib/auth';
 import { img } from '@/lib/images';
@@ -28,6 +28,8 @@ export default async function HomePage() {
   const [stats, top, user] = await Promise.all([getStats(), getEntries({ sort: 'top', limit: 6 }), getUser()]);
   const voted = await getVotedEntryIds(user?.id);
   const phase = getPhase();
+  const ended = phase === 'ended';
+  const announced = Date.now() >= new Date(CONTEST.winnersDate).getTime();
   const handle = CONTEST.instagramHandle;
   const hero = img('hero.jpg');
   const heroSmall = img('hero-1280.jpg');
@@ -55,33 +57,64 @@ export default async function HomePage() {
         )}
         <div className="hero-shade" />
         <div className="container hero-content">
+          {ended && (
+            <p className="hero-ended">
+              <span className="hero-ended-dot" aria-hidden="true" />
+              Soutěž skončila {longDate(CONTEST.votingEnd)}
+            </p>
+          )}
           <h1>Lovci světla</h1>
-          <p className="lead">
-            Zimní světlo očima české komunity. Vyfoť ho, dej na Instagram a nech ostatní, ať rozhodnou. Hraje se o OPPO Find X10.
-          </p>
+          {ended ? (
+            <p className="lead">
+              Díky všem, kdo fotili a hlasovali. Nové fotky ani hlasy už nepřijímáme.{' '}
+              {announced ? `Vítěze jsme vyhlásili ${longDate(CONTEST.winnersDate)} na Instagramu @${handle}.` : `Vítěze vyhlásíme ${longDate(CONTEST.winnersDate)} na Instagramu @${handle}.`}
+            </p>
+          ) : (
+            <p className="lead">
+              Zimní světlo očima české komunity. Vyfoť ho, dej na Instagram a nech ostatní, ať rozhodnou. Hraje se o OPPO Find X10.
+            </p>
+          )}
           <div className="hero-actions">
-            <a href="#jak" className="btn btn-white">Jak se zapojit</a>
-            {phase === 'ended' ? (
-              <Link href="/zebricek" className="btn btn-outline">Výsledky</Link>
-            ) : user ? (
-              <Link href="/galerie" className="btn btn-outline">Hlasovat</Link>
+            {ended ? (
+              <>
+                <Link href="/zebricek" className="btn btn-white">Konečné pořadí</Link>
+                <Link href="/galerie" className="btn btn-outline">Všechny fotky</Link>
+                <a href={instagramProfileUrl(handle)} target="_blank" rel="noopener noreferrer" className="btn btn-outline">Vyhlášení na Instagramu</a>
+              </>
             ) : (
-              <Link href="/prihlaseni?next=/galerie" className="btn btn-outline">Přihlásit se a hlasovat</Link>
+              <>
+                <a href="#jak" className="btn btn-white">Jak se zapojit</a>
+                {user ? (
+                  <Link href="/galerie" className="btn btn-outline">Hlasovat</Link>
+                ) : (
+                  <Link href="/prihlaseni?next=/galerie" className="btn btn-outline">Přihlásit se a hlasovat</Link>
+                )}
+              </>
             )}
           </div>
-          <p className="hero-meta">{phaseText[phase]}</p>
+          {ended ? (
+            <dl className="hero-stats">
+              <div><dt>{stats.photos}</dt><dd>{plural(stats.photos, 'fotka', 'fotky', 'fotek')}</dd></div>
+              <div><dt>{stats.entrants}</dt><dd>{plural(stats.entrants, 'autor', 'autoři', 'autorů')}</dd></div>
+              <div><dt>{stats.votes}</dt><dd>{plural(stats.votes, 'hlas', 'hlasy', 'hlasů')}</dd></div>
+            </dl>
+          ) : (
+            <p className="hero-meta">{phaseText[phase]}</p>
+          )}
         </div>
         {hero && <span className="hero-credit">Vyfoceno na OPPO Find X10 Series</span>}
       </section>
 
-      <LightToday initialNow={now} />
+      {!ended && <LightToday initialNow={now} />}
 
       {top.length > 0 && (
         <section className="section" id="oblibene">
           <div className="container">
             <div className="section-head">
-              <h2 className="h2">Nejoblíbenější fotky</h2>
-              <p className="lead">Každé fotce můžeš dát jeden hlas a podpořit kolik fotek chceš.</p>
+              <h2 className="h2">{ended ? 'Konečné pořadí' : 'Nejoblíbenější fotky'}</h2>
+              <p className="lead">
+                {ended ? 'Šest fotek s nejvíc hlasy po uzavření hlasování.' : 'Každé fotce můžeš dát jeden hlas a podpořit kolik fotek chceš.'}
+              </p>
             </div>
             <div className="gallery">
               {top.map((e) => (
@@ -90,12 +123,14 @@ export default async function HomePage() {
             </div>
             <div className="gallery-more">
               <Link href="/galerie" className="btn btn-black">Zobrazit celou galerii</Link>
-              <Link href="/zebricek" className="btn btn-outline">Žebříček</Link>
+              <Link href="/zebricek" className="btn btn-outline">{ended ? 'Celé pořadí' : 'Žebříček'}</Link>
             </div>
           </div>
         </section>
       )}
 
+      {!ended && (
+        <>
       <section className="section paper" id="jak">
         <div className="container howto">
           <div className="howto-intro">
@@ -150,6 +185,9 @@ export default async function HomePage() {
         </div>
       </section>
 
+        </>
+      )}
+
       {xpan && (
         <div className="pano">
           <img src={xpan} alt="Panoramatický snímek horské louky v ranním světle, vyfoceno na OPPO Find X10 Series" loading="lazy" />
@@ -170,6 +208,7 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {!ended && (
       <section className="section dark" id="milniky">
         <div className="container">
           <div className="section-head">
@@ -179,12 +218,19 @@ export default async function HomePage() {
           <Milestones stats={stats} />
         </div>
       </section>
+      )}
 
+      {!ended && (
+        <>
       <section className="section">
         <div className="container">
           <div className="section-head">
-            <h2 className="h2">Kdo co vyhraje</h2>
-            <p className="lead">Ceny dostanou fotky s nejvíc hlasy ke dni {longDate(CONTEST.votingEnd)}. Každý může vyhrát jen jednu.</p>
+            <h2 className="h2">{ended ? 'O co se hrálo' : 'Kdo co vyhraje'}</h2>
+            <p className="lead">
+              {ended
+                ? `Ceny získaly fotky s nejvíc hlasy ke dni ${longDate(CONTEST.votingEnd)}. Výherce kontaktujeme přes Instagram.`
+                : `Ceny dostanou fotky s nejvíc hlasy ke dni ${longDate(CONTEST.votingEnd)}. Každý může vyhrát jen jednu.`}
+            </p>
           </div>
           <PrizeTable entrants={stats.entrants} />
           <div className="prize-extra">
@@ -217,11 +263,13 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+        </>
+      )}
 
       <section className="section">
         <div className="container">
           <div className="section-head">
-            <h2 className="h2">Kdy se co děje</h2>
+            <h2 className="h2">{ended ? 'Jak soutěž proběhla' : 'Kdy se co děje'}</h2>
           </div>
           <div className="timeline">
             <div className="timeline-item"><div className="date">{longDate(CONTEST.start)}</div><p>Start soutěže a hlasování v {clockTime(CONTEST.start)}</p></div>
@@ -232,6 +280,7 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {!ended && (
       <section className="section paper" id="faq">
         <div className="container">
           <div className="section-head">
@@ -250,6 +299,7 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+      )}
     </>
   );
 }

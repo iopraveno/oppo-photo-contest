@@ -194,7 +194,7 @@ export default async function PhotoWalkAdmin({ searchParams }: { searchParams: S
             Přihlášky z <Link href="/photowalk">/photowalk</Link>. Po kliknutí na „Potvrdit místo“ se zaplní čtvereček na webu a
             účastníkovi odejde potvrzovací e-mail s pozvánkou do kalendáře.{' '}
             {fullAdmin && <><Link href="/admin">Zpět do administrace</Link> |{' '}</>}
-            <a href="/api/admin/export?typ=photowalk">Export přihlášek (CSV)</a>
+            <a href="/api/admin/export?typ=photowalk">Export přihlášek (CSV)</a> | <Link href="/admin/setkani">Ukázka novinek 20. 12.</Link>
           </p>
         </div>
 
