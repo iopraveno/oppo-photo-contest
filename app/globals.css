@@ -564,8 +564,3 @@ html:has([data-anketa]), body:has([data-anketa]) { background: #f7f7f9; }
 .sk-card .alert { margin: 0 0 20px; }
 .sk-kicker { margin: 0 0 10px; font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #b5531a; }
 .sk-note { margin: 22px 0 0; max-width: 40em; }
-.sk-program { margin-top: 32px; }
-.sk-program h2 { font-size: 20px; margin: 0 0 6px; }
-.sk-program ol { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
-.sk-program li { display: grid; grid-template-columns: 64px 1fr; gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 15px; color: var(--ink-2); }
-.sk-program li span { font-weight: 700; color: #b5531a; }

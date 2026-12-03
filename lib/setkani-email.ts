@@ -66,19 +66,6 @@ function button(href: string, label: string, primary: boolean) {
   return `<a href="${href}" target="_blank" style="display:inline-block;background-color:${bg};color:${fg};${F}font-size:15px;line-height:20px;font-weight:700;padding:14px 26px;border-radius:999px;margin:0 8px 8px 0;">${label}</a>`;
 }
 
-function program() {
-  const rows = SETKANI.program
-    .map(
-      (it, i) => `<tr>
-        <td width="64" valign="top" style="width:64px;${i ? 'border-top:1px solid #DDD6CC;' : ''}padding:11px 0;${F}font-size:15px;line-height:22px;font-weight:700;color:#B5531A;">${it.time}</td>
-        <td valign="top" style="${i ? 'border-top:1px solid #DDD6CC;' : ''}padding:11px 0;${F}font-size:15px;line-height:22px;color:#2A2825;">${esc(it.title)}</td>
-      </tr>`,
-    )
-    .join('');
-  return `<h2 style="margin:0;padding-top:34px;${F}font-size:20px;line-height:26px;font-weight:700;color:#141414;">Program</h2>
-    <table ${T} width="100%" style="margin-top:6px;">${rows}</table>`;
-}
-
 const when = () => `${dayLabel()}, ${timeLabel()}`;
 const where = () =>
   `${SETKANI.place}, ${SETKANI.address}<br><span style="color:#5F5A53;">${SETKANI.transport}</span> &nbsp;<a href="${SETKANI.mapsUrl}" target="_blank" style="color:#141414;text-decoration:underline;">Mapa</a>`;
@@ -109,7 +96,6 @@ export function inviteEmail(token: string): Mail {
       ${button(no, 'Nemůžu', false)}
     </div>
     ${muted('Tlačítko otevře stránku, kde odpověď jedním klepnutím potvrdíte. Dejte nám prosím vědět co nejdřív, ať víme, s kolika lidmi počítat.', 6)}
-    ${program()}
     ${muted(`Pozvánka je osobní, prosíme, nepřeposílejte ji.${SETKANI.noPhotos ? ` ${noPhotosText}` : ''}`, 24)}
     ${p('Těšíme se na vás,<br><strong>tým OPPO Česko</strong>', 24)}`;
   const text = [
@@ -125,9 +111,6 @@ export function inviteEmail(token: string): Mail {
     '',
     `Ano, přijdu: ${yes}`,
     `Nemůžu: ${no}`,
-    '',
-    'Program:',
-    ...SETKANI.program.map((it) => `${it.time} ${it.title}`),
     '',
     `Pozvánka je osobní, prosíme, nepřeposílejte ji.${SETKANI.noPhotos ? ` ${noPhotosText}` : ''}`,
     '',

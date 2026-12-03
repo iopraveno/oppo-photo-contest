@@ -91,19 +91,6 @@ export function Facts({ invite, phone = false }: { invite: Invite; phone?: boole
   );
 }
 
-export function Program() {
-  return (
-    <div className="sk-program">
-      <h2>Program</h2>
-      <ol>
-        {SETKANI.program.map((it) => (
-          <li key={it.time}><span>{it.time}</span>{it.title}</li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-
 export function CalendarButtons() {
   return (
     <div className="pw-rsvp-actions">

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { SETKANI } from '@/lib/config';
 import { answersOpen, atStart, finalAnswer, findInviteByToken, onDay, SAMPLE_TOKEN, type Invite } from '@/lib/setkani';
 import { answerInvite } from './actions';
-import { nb, Answer, BadLink, CalendarButtons, Closed, Facts, NO_PHOTOS, Program, sampleInvite, SaveError, Shell } from './ui';
+import { nb, Answer, BadLink, CalendarButtons, Closed, Facts, NO_PHOTOS, sampleInvite, SaveError, Shell } from './ui';
 
 export const dynamic = 'force-dynamic';
 
@@ -84,7 +84,6 @@ export default async function InvitePage({ searchParams }: { searchParams: Searc
             </>
           )}
         </div>
-        {!wantsNo && <Program />}
         {!wantsNo && (
           <p className="small muted sk-note">
             Pozvánka je osobní, prosíme, nepřeposílejte ji.{SETKANI.noPhotos ? ` ${NO_PHOTOS}` : ''}

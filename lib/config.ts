@@ -112,13 +112,6 @@ export const SETKANI = {
   mapsUrl: PHOTOWALK.mapsUrl,
   // For guests on the day: running late, can't find the place, can't come.
   contactPhone: PHOTOWALK.contactPhone,
-  // Shown in the e-mails and on the pages; keep it vague on purpose.
-  program: [
-    { time: '14:00', title: 'Sraz, káva a krátké představení' },
-    { time: '14:20', title: 'Novinky v ruce: zkoušíte sami, ptáte se na cokoli' },
-    { time: '15:15', title: 'Povídání: co se vám líbí, co byste změnili a co doporučíte' },
-    { time: '16:00', title: 'Konec' },
-  ],
   // Pre-production samples: no photos or videos of the devices.
   noPhotos: true,
 } as const;

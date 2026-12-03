@@ -124,7 +124,7 @@ Spuštění:
 2. E-maily jdou přes stejné SMTP jako photo walk. Přístup do adminu mají stejní lidé jako do `/admin/photowalk` (`ADMIN_EMAILS` a `PHOTOWALK_ADMIN_EMAILS`).
 3. Nepovinné: `SETKANI_NOTIFY_EMAILS` (jinak se použije `PHOTOWALK_NOTIFY_EMAILS`) pro upozornění, když si host odpověď rozmyslí.
 
-Datum, čas, místo, telefon, program a poznámka o focení vzorků jsou v `lib/config.ts` (`SETKANI`).
+Datum, čas, místo, telefon a poznámka o focení vzorků jsou v `lib/config.ts` (`SETKANI`).
 
 ## Lokální vývoj
 
