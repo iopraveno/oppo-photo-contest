@@ -36,7 +36,7 @@ export function sampleInvite(state?: string): Invite {
   return base;
 }
 
-export function Shell({ kicker, title, sample, children }: { kicker: string; title: string; sample: boolean; children: ReactNode }) {
+export function Shell({ title, sample, children }: { title: string; sample: boolean; children: ReactNode }) {
   return (
     <main className="sk">
       <div className="container sk-top">
@@ -46,7 +46,6 @@ export function Shell({ kicker, title, sample, children }: { kicker: string; tit
       <div className="container sk-inner">
         <div className="pw-form-card sk-card">
           {sample && <p className="alert alert-info">Tohle je ukázka stránky z e-mailu. Odpovědi se tady neukládají.</p>}
-          <p className="sk-kicker">{kicker}</p>
           <h1 className="pw-rsvp-title">{title}</h1>
           {children}
         </div>

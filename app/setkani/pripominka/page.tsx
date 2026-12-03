@@ -16,7 +16,6 @@ export const metadata: Metadata = {
 
 type Search = Promise<{ t?: string; v?: string; chyba?: string; ukazka?: string }>;
 
-const KICKER = 'Připomínka';
 
 export default async function ReminderPage({ searchParams }: { searchParams: Search }) {
   const { t = '', v, chyba, ukazka } = await searchParams;
@@ -90,7 +89,7 @@ export default async function ReminderPage({ searchParams }: { searchParams: Sea
   }
 
   return (
-    <Shell kicker={KICKER} title={title} sample={sample}>
+    <Shell title={title} sample={sample}>
       {chyba === 'ulozeni' && <SaveError />}
       {body}
     </Shell>

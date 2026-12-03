@@ -562,5 +562,4 @@ html:has([data-anketa]), body:has([data-anketa]) { background: #f7f7f9; }
 .sk-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #f07c2e; margin: 0 10px; }
 .sk-inner { max-width: 720px; padding-top: clamp(16px, 5vw, 56px); }
 .sk-card .alert { margin: 0 0 20px; }
-.sk-kicker { margin: 0 0 10px; font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #b5531a; }
 .sk-note { margin: 22px 0 0; max-width: 40em; }

@@ -12,7 +12,7 @@ const ORANGE = '#F07C2E';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-function layout(opts: { preheader: string; title: string; kicker: string; headline: string; body: string }) {
+function layout(opts: { preheader: string; title: string; headline: string; body: string }) {
   return `<!DOCTYPE html>
 <html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="x-apple-disable-message-reformatting"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">
@@ -32,8 +32,7 @@ function layout(opts: { preheader: string; title: string; kicker: string; headli
     </tr></table>
   </td></tr>
   <tr><td class="px" style="background-color:#0E0E0D;padding:64px 40px 56px 40px;">
-    <div style="${F}font-size:13px;line-height:18px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:${ORANGE};">${esc(opts.kicker)}</div>
-    <div class="hl" style="padding-top:14px;${F}font-size:46px;line-height:50px;font-weight:700;letter-spacing:-1.2px;color:#F7F4EF;">${opts.headline}</div>
+    <div class="hl" style="${F}font-size:46px;line-height:50px;font-weight:700;letter-spacing:-1.2px;color:#F7F4EF;">${opts.headline}</div>
   </td></tr>
   <tr><td class="px" style="background-color:#FAF8F4;padding:44px 48px 44px 48px;">${opts.body}</td></tr>
   <tr><td class="px" style="background-color:#0E0E0D;padding:28px 48px 30px 48px;${F}font-size:12px;line-height:19px;color:#8A857C;">
@@ -123,7 +122,6 @@ export function inviteEmail(token: string): Mail {
     html: layout({
       preheader: `${onDay().replace(/^./, (c) => c.toUpperCase())} ${atStart()} vám v Praze ukážeme dvě novinky, které zatím nejsou na trhu. Potvrďte prosím účast.`,
       title: 'Pozvánka na uzavřenou ukázku novinek OPPO',
-      kicker: 'Uzavřená ukázka',
       headline: 'Uvidíte to<br>jako první.',
       body,
     }),
@@ -175,7 +173,6 @@ export function reminderEmail(token: string): Mail {
     html: layout({
       preheader: 'Potvrďte prosím ještě jednou jedním klepnutím, že přijdete.',
       title: 'Platí, že přijdete?',
-      kicker: 'Připomínka',
       headline: `Už ${onWeekday()}<br>${atStart()}.`,
       body,
     }),
