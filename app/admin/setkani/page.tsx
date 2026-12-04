@@ -291,8 +291,8 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
                 <h3 style={{ fontSize: 17, margin: '0 0 6px' }}>{t('Nebo přes Brevo', 'Or through Brevo')}</h3>
                 <p className="small muted" style={{ maxWidth: '62em', margin: 0 }}>
                   {t(
-                    'Stejná pozvánka se společným odkazem, bez osobních tokenů. Host na stránce vyplní jméno a e-mail a objeví se tady sám se štítkem „přes odkaz“, hosty předem přidávat nemusíš. Kdo řekne ano, tomu hned přijde potvrzení s osobním odkazem a připomínku mu pak pošleš odsud. HTML vlož v Brevu do editoru vlastního kódu, odkaz na odhlášení v něm už je.',
-                    'The same invitation with one shared link, no personal tokens. Guests fill in their name and e-mail on the page and show up here on their own, marked "via link"; no need to add them first. Whoever says yes gets a confirmation with their personal link straight away, and you send the reminder from here. Paste the HTML into Brevo\'s custom-code editor; the unsubscribe link is already in it.',
+                    'Stejná pozvánka bez osobních tokenů: Brevo do odkazů samo doplní e-mail kontaktu ({{ contact.EMAIL }}), takže host jen jednou klepne a nic nevyplňuje. Objeví se tady sám se štítkem „přes odkaz“, hosty předem přidávat nemusíš. Kdo řekne ano, tomu hned přijde potvrzení s osobním odkazem a připomínku mu pak pošleš odsud. HTML vlož v Brevu do editoru vlastního kódu, odkaz na odhlášení v něm už je.',
+                    'The same invitation without personal tokens: Brevo fills the contact\'s e-mail into the links ({{ contact.EMAIL }}), so guests just tap once and fill in nothing. They show up here on their own, marked "via link"; no need to add them first. Whoever says yes gets a confirmation with their personal link straight away, and you send the reminder from here. Paste the HTML into Brevo\'s custom-code editor; the unsubscribe link is already in it.',
                   )}
                 </p>
                 <p className="small" style={{ margin: '10px 0 0' }}>
@@ -300,12 +300,12 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
                 </p>
                 <div className="row-actions" style={{ marginTop: 12 }}>
                   <a className="btn btn-black btn-small" href="/admin/setkani/brevo">{t('Stáhnout HTML pro Brevo', 'Download HTML for Brevo')}</a>
-                  <a className="btn btn-ghost btn-small" href="/setkani?v=ano" target="_blank" rel="noopener noreferrer">
-                    {t('Stránka s formulářem', 'Form page')} ↗
+                  <a className="btn btn-ghost btn-small" href={`/setkani?e=${encodeURIComponent(user.email)}&v=ano`} target="_blank" rel="noopener noreferrer">
+                    {t('Stránka z odkazu', 'Page from the link')} ↗
                   </a>
                 </div>
                 <p className="small muted" style={{ margin: '8px 0 0' }}>
-                  {t('Formulář je ostrý: co na něm odešleš, uloží se do seznamu.', 'The form is live: whatever you submit there is saved to the list.')}
+                  {t('Stránka je ostrá: odpověď se uloží k tvému e-mailu do seznamu.', 'The page is live: an answer is saved to the list under your e-mail.')}
                 </p>
               </div>
             </div>

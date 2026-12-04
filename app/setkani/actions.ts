@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { SETKANI } from '@/lib/config';
 import {
-  answersOpen, finalAnswer, findInviteByEmail, findInviteByToken, isEmail, listInvites, SAMPLE_TOKEN, SETKANI_PATH, TABLE, type Answer, type Invite,
+  answersOpen, emailFromLink, finalAnswer, findInviteByEmail, findInviteByToken, isEmail, listInvites, SAMPLE_TOKEN, SETKANI_PATH, TABLE, type Answer, type Invite,
 } from '@/lib/setkani';
 import { changeNotifyEmail, confirmEmail } from '@/lib/setkani-email';
 import { sendMail } from '@/lib/mail';
@@ -70,23 +70,11 @@ export async function answerReminder(formData: FormData) {
 }
 
 /**
- * The form behind the shared link in the Brevo invitation (/setkani without a token): name, e-mail, yes or no.
+ * Saves an answer that came without a personal token: from the Brevo link carrying the contact's e-mail, or from the fallback form.
  * Someone already on the list gets their answer updated; anyone else is added with source "odkaz", so the admin sees who came in that way.
- * Then the guest lands on their personal page, and a yes also gets a confirmation e-mail with that link.
+ * Then the guest lands on their personal page; a yes also gets a confirmation e-mail with that link.
  */
-export async function answerOpen(formData: FormData) {
-  const name = String(formData.get('name') || '').replace(/\s+/g, ' ').trim().slice(0, 120);
-  const email = String(formData.get('email') || '').trim().toLowerCase().slice(0, 200);
-  const value: Answer = formData.get('answer') === 'no' ? 'no' : 'yes';
-  const v = value === 'no' ? 'ne' : 'ano';
-
-  // Honeypot filled in: a bot. Show the form again and save nothing.
-  if (String(formData.get('website') || '')) redirect(`${SETKANI_PATH}?v=${v}`);
-  if (!answersOpen()) redirect(SETKANI_PATH);
-  if (!name || !isEmail(email)) {
-    redirect(`${SETKANI_PATH}?${new URLSearchParams({ v, chyba: 'udaje', jmeno: name, email }).toString()}`);
-  }
-
+async function saveOpenAnswer(name: string, email: string, value: Answer, retry: string): Promise<never> {
   const supabase = createAdminClient();
   const now = new Date().toISOString();
   const existing = await findInviteByEmail(email);
@@ -97,7 +85,7 @@ export async function answerOpen(formData: FormData) {
     const patch = {
       rsvp: value,
       rsvp_at: now,
-      ...(existing.name ? {} : { name }),
+      ...(existing.name || !name ? {} : { name }),
       // They got the invitation through Brevo, so the admin should not offer to send it again.
       ...(existing.invite_sent_at ? {} : { invite_sent_at: now }),
     };
@@ -113,7 +101,7 @@ export async function answerOpen(formData: FormData) {
     if (error) console.error('setkani open answer (insert) failed:', error.message);
     saved = (data as Invite) ?? null;
   }
-  if (!saved) redirect(`${SETKANI_PATH}?${new URLSearchParams({ v, chyba: 'ulozeni', jmeno: name, email }).toString()}`);
+  if (!saved) redirect(`${SETKANI_PATH}?${retry}&chyba=ulozeni`);
 
   // A yes gets the details and the personal link by e-mail (only once, not again for the same answer).
   if (value === 'yes' && before !== 'yes') {
@@ -121,7 +109,7 @@ export async function answerOpen(formData: FormData) {
     if (!res.ok) console.error('setkani confirmation e-mail failed:', res.error);
   }
 
-  // The team hears about every new answer from the shared link and every change of mind.
+  // The team hears about every new answer that came this way and every change of mind.
   const to = notifyList();
   if (to.length && before !== value) {
     const coming = (await listInvites()).filter((i) => finalAnswer(i) === 'yes').length;
@@ -130,4 +118,30 @@ export async function answerOpen(formData: FormData) {
 
   revalidatePath('/admin/setkani');
   redirect(`${SETKANI_PATH}?t=${saved.token}`);
+}
+
+/** One tap on /setkani?e={{ contact.EMAIL }} (the link in the Brevo invitation): nothing to fill in. */
+export async function answerByEmail(formData: FormData) {
+  const email = emailFromLink(String(formData.get('e') || '')).slice(0, 200);
+  const value: Answer = formData.get('answer') === 'no' ? 'no' : 'yes';
+  const v = value === 'no' ? 'ne' : 'ano';
+  if (!answersOpen()) redirect(SETKANI_PATH);
+  // Without a usable e-mail, fall back to the form.
+  if (!isEmail(email)) redirect(`${SETKANI_PATH}?v=${v}`);
+  await saveOpenAnswer('', email, value, new URLSearchParams({ e: email, v }).toString());
+}
+
+/** The fallback form on /setkani with nothing in the link (a forwarded or trimmed link): name, e-mail, yes or no. */
+export async function answerOpen(formData: FormData) {
+  const name = String(formData.get('name') || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const email = String(formData.get('email') || '').trim().toLowerCase().slice(0, 200);
+  const value: Answer = formData.get('answer') === 'no' ? 'no' : 'yes';
+  const v = value === 'no' ? 'ne' : 'ano';
+
+  // Honeypot filled in: a bot. Show the form again and save nothing.
+  if (String(formData.get('website') || '')) redirect(`${SETKANI_PATH}?v=${v}`);
+  if (!answersOpen()) redirect(SETKANI_PATH);
+  const retry = new URLSearchParams({ v, jmeno: name, email }).toString();
+  if (!name || !isEmail(email)) redirect(`${SETKANI_PATH}?${retry}&chyba=udaje`);
+  await saveOpenAnswer(name, email, value, retry);
 }

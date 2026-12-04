@@ -119,7 +119,7 @@ Jak to funguje:
 3. Pár dní před akcí **Poslat připomínku**: odejde jen těm, kdo řekli ano. Ti na `/setkani/pripominka` potvrdí ještě jednou, nebo účast zruší.
 4. Platí vždy poslední odpověď. Kdo se ozve telefonem, tomu odpověď nastavíš v adminu (Označit: přijde / nepřijde). Export hostů je v CSV.
 
-Pozvánku jde poslat i přes Brevo (stejně jako u photo walku): v `/admin/setkani` stáhneš **HTML pro Brevo**. Má jeden společný odkaz na `/setkani` bez tokenu a odkaz na odhlášení `{{ unsubscribe }}`. Host na stránce vyplní jméno a e-mail a odpoví. Kdo už je v seznamu, tomu se odpověď jen zapíše; kdo ne, přidá se se štítkem „přes odkaz“. Kdo řekne ano, tomu přes SMTP hned odejde potvrzení s osobním odkazem (může v něm odpověď změnit) a připomínka se pak posílá z adminu jako obvykle.
+Pozvánku jde poslat i přes Brevo (stejně jako u photo walku): v `/admin/setkani` stáhneš **HTML pro Brevo**. Odkazy v něm nesou e-mail kontaktu `{{ contact.EMAIL }}` (Brevo ho doplní samo, i ve verzi zdarma) a je v něm odkaz na odhlášení `{{ unsubscribe }}`. Host na `/setkani?e=…` jen jednou klepne na Ano, přijdu / Nemůžu. Kdo přijde bez e-mailu v odkazu (přeposlaný nebo useknutý odkaz), vyplní jméno a e-mail ve formuláři. Kdo už je v seznamu, tomu se odpověď jen zapíše; kdo ne, přidá se se štítkem „přes odkaz“. Kdo řekne ano, tomu přes SMTP hned odejde potvrzení s osobním odkazem (může v něm odpověď změnit) a připomínka se pak posílá z adminu jako obvykle.
 
 Odkazy v e-mailech nic neukládají samy o sobě (e-mailové skenery odkazy otevírají), odpověď se uloží až po klepnutí na tlačítko na stránce. Testovací e-maily z adminu otevřou ukázkovou stránku `?t=ukazka`, která nic neukládá.
 

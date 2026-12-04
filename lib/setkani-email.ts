@@ -1,6 +1,6 @@
 import 'server-only';
 import { ORGANIZER, SETKANI, SITE_URL } from './config';
-import { atStart, dayLabel, dayLabelCap, googleCalendarUrl, inviteUrl, onDay, onWeekday, reminderUrl, timeLabel, type Invite } from './setkani';
+import { atStart, dayLabel, dayLabelCap, googleCalendarUrl, inviteUrl, onDay, onWeekday, reminderUrl, SETKANI_URL, timeLabel, type Invite } from './setkani';
 import type { Mail } from './mail';
 
 // Table-based HTML so it renders the same in Gmail, Outlook and Apple Mail. Same look as the photo walk e-mails.
@@ -74,16 +74,21 @@ const phoneRow = (note: string): [string, string] => [
 ];
 const noPhotosText = 'Novinky jsou zatím vývojové vzorky, proto je prosím nefoťte ani nenatáčejte. Díky za pochopení.';
 
+/** Brevo puts the contact's e-mail here when the campaign goes out (works on the free plan, nothing to import). */
+const BREVO_EMAIL = '{{ contact.EMAIL }}';
+
 /**
  * The invitation. With a token: personal link to /setkani where one tap answers (sent from the admin).
- * Without a token: the shared link for Brevo, where the guest fills in name and e-mail; `brevo` adds Brevo's unsubscribe link.
+ * For Brevo (`brevo`): the links carry the contact's e-mail, so one tap answers too, plus Brevo's unsubscribe link.
  */
 export function inviteEmail(token: string, opts: { brevo?: boolean } = {}): Mail {
-  const yes = inviteUrl(token, 'ano');
-  const no = inviteUrl(token, 'ne');
-  const how = token
-    ? 'Tlačítko otevře stránku, kde odpověď jedním klepnutím potvrdíte.'
-    : 'Tlačítko otevře stránku, kde stačí doplnit jméno a e-mail.';
+  const brevoUrl = (choice: 'ano' | 'ne') => `${SETKANI_URL}?e=${BREVO_EMAIL}&v=${choice}`;
+  const yes = opts.brevo ? brevoUrl('ano') : inviteUrl(token, 'ano');
+  const no = opts.brevo ? brevoUrl('ne') : inviteUrl(token, 'ne');
+  const how =
+    token || opts.brevo
+      ? 'Tlačítko otevře stránku, kde odpověď jedním klepnutím potvrdíte.'
+      : 'Tlačítko otevře stránku, kde stačí doplnit jméno a e-mail.';
   const intro =
     'chystáme dvě novinky, které zatím nejsou na trhu a mimo OPPO je skoro nikdo neviděl. Než je pustíme dál, chceme je ukázat malé skupině lidí, na jejichž názoru nám záleží.';
   const why = 'Budete je mít v ruce, vyzkoušíte si je a řeknete nám na rovinu, co se vám líbí, co byste změnili a komu byste je doporučili.';

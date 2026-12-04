@@ -1,25 +1,41 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { SETKANI } from '@/lib/config';
-import { answersOpen, atStart, finalAnswer, findInviteByToken, onDay, SAMPLE_TOKEN, type Invite } from '@/lib/setkani';
-import { answerInvite, answerOpen } from './actions';
+import { answersOpen, atStart, emailFromLink, finalAnswer, findInviteByToken, isEmail, onDay, SAMPLE_TOKEN, type Invite } from '@/lib/setkani';
+import { answerByEmail, answerInvite, answerOpen } from './actions';
 import { nb, Answer, BadLink, CalendarButtons, Closed, Facts, NO_PHOTOS, sampleInvite, SaveError, Shell } from './ui';
 
 export const dynamic = 'force-dynamic';
 
 // Hidden page: reachable only through the link in the invitation, not linked from the site and kept out of search.
-// With ?t= it is the guest's personal page; without it, the form behind the shared link in the Brevo invitation.
+// ?t= is the guest's personal page. ?e= comes from the Brevo invitation ({{ contact.EMAIL }}): one tap answers.
+// With neither (a forwarded or trimmed link) the guest fills in name and e-mail.
 export const metadata: Metadata = {
   title: 'Pozvánka na uzavřenou ukázku novinek OPPO',
   robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
   referrer: 'no-referrer',
 };
 
-type Search = Promise<{ t?: string; v?: string; chyba?: string; ukazka?: string; jmeno?: string; email?: string }>;
+type Search = Promise<{ t?: string; e?: string; v?: string; chyba?: string; ukazka?: string; jmeno?: string; email?: string }>;
+
+const INTRO =
+  'Ukážeme vám dvě novinky, které zatím nejsou na trhu a mimo OPPO je skoro nikdo neviděl. Budete je mít v ruce a nás bude zajímat, co na ně říkáte a komu byste je doporučili.';
+
+/** One-tap answer for the Brevo link: the e-mail rides along in a hidden field, nothing to fill in. */
+function ByEmail({ e, answer, label, primary }: { e: string; answer: 'yes' | 'no'; label: string; primary: boolean }) {
+  return (
+    <form action={answerByEmail}>
+      <input type="hidden" name="e" value={e} />
+      <input type="hidden" name="answer" value={answer} />
+      <button type="submit" className={`btn ${primary ? 'btn-black' : 'btn-ghost'}`}>{label}</button>
+    </form>
+  );
+}
 
 
 export default async function InvitePage({ searchParams }: { searchParams: Search }) {
-  const { t = '', v, chyba, ukazka, jmeno = '', email = '' } = await searchParams;
+  const { t = '', e = '', v, chyba, ukazka, jmeno = '', email = '' } = await searchParams;
+  const fromLink = isEmail(emailFromLink(e)) ? emailFromLink(e) : '';
   const sample = t === SAMPLE_TOKEN;
   const invite: Invite | null = sample ? sampleInvite(ukazka) : t ? await findInviteByToken(t) : null;
   const answer = invite ? finalAnswer(invite) : null;
@@ -30,8 +46,34 @@ export default async function InvitePage({ searchParams }: { searchParams: Searc
   if (!t && !answersOpen()) {
     title = 'Ukázka už začala';
     body = <Closed />;
+  } else if (!t && fromLink) {
+    // Link from the Brevo invitation with the guest's e-mail: just confirm with one tap (opening the link saves nothing).
+    const wantsNo = v === 'ne';
+    title = wantsNo ? 'Opravdu nemůžete?' : nb(`Přijdete ${onDay()}?`);
+    body = (
+      <>
+        <p className="pw-rsvp-text">{wantsNo ? 'Škoda. Jedním klepnutím nám dáte vědět a nebudeme s vámi počítat.' : INTRO}</p>
+        {!wantsNo && <Facts />}
+        <div className="pw-rsvp-actions">
+          {wantsNo ? (
+            <>
+              <ByEmail e={fromLink} answer="no" label="Nemůžu" primary />
+              <ByEmail e={fromLink} answer="yes" label="Ale ne, přijdu" primary={false} />
+            </>
+          ) : (
+            <>
+              <ByEmail e={fromLink} answer="yes" label="Ano, přijdu" primary />
+              <ByEmail e={fromLink} answer="no" label="Nemůžu" primary={false} />
+            </>
+          )}
+        </div>
+        <p className="small muted sk-note">
+          Odpověď uložíme k adrese {fromLink}.{!wantsNo && ` Pozvánka je osobní, prosíme, nepřeposílejte ji.${SETKANI.noPhotos ? ` ${NO_PHOTOS}` : ''}`}
+        </p>
+      </>
+    );
   } else if (!t) {
-    // Shared link from the Brevo invitation: who are you, and are you coming?
+    // No token and no e-mail in the link (forwarded or trimmed): who are you, and are you coming?
     const wantsNo = v === 'ne';
     title = wantsNo ? 'Opravdu nemůžete?' : nb(`Přijdete ${onDay()}?`);
     body = (

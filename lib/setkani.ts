@@ -92,6 +92,9 @@ export async function findInviteByEmail(email: string): Promise<Invite | null> {
   return (data as Invite) ?? null;
 }
 
+/** E-mail from the Brevo link (?e={{ contact.EMAIL }}). A "+" in an address arrives as a space, so it is turned back. */
+export const emailFromLink = (raw: string) => raw.trim().replace(/ /g, '+').toLowerCase();
+
 /** A single e-mail address typed into the form. */
 export const isEmail = (value: string) => /^[^\s@<>,;:"'()[\]]+@[^\s@<>,;:"'()[\]]+\.[a-z]{2,}$/i.test(value);
 
