@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { SETKANI } from '@/lib/config';
-import { answersOpen, atStart, dayLabel, finalAnswer, findInviteByToken, onDay, onWeekday, SAMPLE_TOKEN, type Invite } from '@/lib/setkani';
+import { answersOpen, atStart, dayLabel, finalAnswer, findInviteByToken, markSeen, onDay, onWeekday, SAMPLE_TOKEN, type Invite } from '@/lib/setkani';
 import { answerReminder } from '../actions';
 import { nb, Answer, BadLink, CalendarButtons, Closed, Facts, NO_PHOTOS, sampleInvite, SaveError, Shell } from '../ui';
 
@@ -22,6 +22,8 @@ export default async function ReminderPage({ searchParams }: { searchParams: Sea
   const sample = t === SAMPLE_TOKEN;
   const invite: Invite | null = sample ? sampleInvite(ukazka) : await findInviteByToken(t);
   const answer = invite ? finalAnswer(invite) : null;
+  // First visit from the reminder, for the admin.
+  if (invite && !sample && !invite.reminder_viewed_at) await markSeen(invite.token, 'reminder_viewed_at');
   const weekday = dayLabel().split(' ')[0];
 
   let title: string;

@@ -1,6 +1,6 @@
 import 'server-only';
 import { ORGANIZER, SETKANI, SITE_URL } from './config';
-import { atStart, dayLabel, dayLabelCap, googleCalendarUrl, inviteUrl, onDay, onWeekday, reminderUrl, SETKANI_URL, timeLabel, type Invite } from './setkani';
+import { atStart, dayLabel, dayLabelCap, googleCalendarUrl, inviteUrl, onDay, onWeekday, pixelUrl, reminderUrl, SETKANI_URL, timeLabel, type Invite } from './setkani';
 import type { Mail } from './mail';
 
 // Table-based HTML so it renders the same in Gmail, Outlook and Apple Mail. Same look as the photo walk e-mails.
@@ -12,7 +12,7 @@ const ORANGE = '#F07C2E';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-function layout(opts: { preheader: string; title: string; headline: string; body: string; footer?: string }) {
+function layout(opts: { preheader: string; title: string; headline: string; body: string; footer?: string; pixel?: string }) {
   return `<!DOCTYPE html>
 <html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="x-apple-disable-message-reformatting"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">
@@ -37,7 +37,8 @@ function layout(opts: { preheader: string; title: string; headline: string; body
   <tr><td class="px" style="background-color:#FAF8F4;padding:44px 48px 44px 48px;">${opts.body}</td></tr>
   <tr><td class="px" style="background-color:#0E0E0D;padding:28px 48px 30px 48px;${F}font-size:12px;line-height:19px;color:#8A857C;">
     Máte dotaz? Stačí odpovědět na tento e-mail.<br>${esc(ORGANIZER.name)}, autorizovaný distributor značky OPPO pro ČR${opts.footer ?? ''}
-  </td></tr>
+  </td></tr>${opts.pixel ? `
+  <tr><td style="font-size:0;line-height:0;"><img src="${opts.pixel}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;"></td></tr>` : ''}
 </table>
 </td></tr></table>
 </body></html>`;
@@ -137,6 +138,8 @@ export function inviteEmail(token: string, opts: { brevo?: boolean } = {}): Mail
       body,
       // Brevo fills in {{ unsubscribe }} itself when the campaign goes out.
       footer: opts.brevo ? '<br><a href="{{ unsubscribe }}" target="_blank" style="color:#8A857C;text-decoration:underline;">Odhlásit odběr</a>' : '',
+      // Personal invitations note the first open in the admin (Brevo tracks its own).
+      pixel: token && !opts.brevo ? pixelUrl(token, 'pozvanka') : undefined,
     }),
     text: opts.brevo ? `${text}
 
@@ -239,6 +242,7 @@ export function reminderEmail(token: string): Mail {
       preheader: 'Potvrďte prosím ještě jednou jedním klepnutím, že přijdete.',
       title: 'Platí, že přijdete?',
       headline: `Už ${onWeekday()}<br>${atStart()}.`,
+      pixel: pixelUrl(token, 'pripominka'),
       body,
     }),
     text,

@@ -26,7 +26,15 @@ export type Invite = {
   reconfirm: Answer | null;
   reconfirm_at: string | null;
   created_at: string;
+  // From supabase/setkani-sledovani.sql; missing until that migration runs.
+  invite_opened_at?: string | null;
+  invite_viewed_at?: string | null;
+  reminder_opened_at?: string | null;
+  reminder_viewed_at?: string | null;
 };
+
+/** First open of an e-mail (tracking image) or first visit of the guest's page from it. */
+export type Seen = 'invite_opened_at' | 'invite_viewed_at' | 'reminder_opened_at' | 'reminder_viewed_at';
 
 export const SETKANI_PATH = '/setkani';
 export const SETKANI_URL = `${SITE_URL}${SETKANI_PATH}`;
@@ -67,6 +75,28 @@ export async function setkaniReady() {
   const { error } = await createAdminClient().from(TABLE).select('id').limit(1);
   return !error;
 }
+
+/** True once supabase/setkani-sledovani.sql has run. */
+export async function trackingReady() {
+  if (!isSupabaseConfigured()) return false;
+  const { error } = await createAdminClient().from(TABLE).select('invite_opened_at').limit(1);
+  return !error;
+}
+
+/** Notes the first time only; later opens leave the time alone. Silent when the token is wrong or the migration has not run. */
+export async function markSeen(token: string, column: Seen) {
+  if (!UUID.test(token) || !isSupabaseConfigured()) return;
+  const { error } = await createAdminClient()
+    .from(TABLE)
+    .update({ [column]: new Date().toISOString() })
+    .eq('event', SETKANI.slug)
+    .eq('token', token)
+    .is(column, null);
+  if (error) console.warn(`setkani ${column} not saved (is supabase/setkani-sledovani.sql applied?):`, error.message);
+}
+
+/** Address of the tracking image in an e-mail. */
+export const pixelUrl = (token: string, kind: 'pozvanka' | 'pripominka') => `${SETKANI_URL}/otevreno.gif?t=${encodeURIComponent(token)}&k=${kind}`;
 
 export async function listInvites(): Promise<Invite[]> {
   if (!isSupabaseConfigured()) return [];

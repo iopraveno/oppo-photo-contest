@@ -126,6 +126,7 @@ Odkazy v e-mailech nic neukládají samy o sobě (e-mailové skenery odkazy otev
 Spuštění:
 
 1. **Supabase → SQL Editor**: vlož obsah `supabase/setkani.sql` → Run (tabulka `setkani_invites`).
+   Pro sledování otevření spusť i `supabase/setkani-sledovani.sql` (čtyři sloupce: kdy host poprvé otevřel pozvánku a připomínku, tj. načetl se neviditelný obrázek v e-mailu, a kdy poprvé otevřel svou stránku z odkazu). Admin pak u každého hosta ukáže časy otevření. Je to orientační: iPhone a Mail na Macu načítají obrázky předem, Outlook je často blokuje.
 2. E-maily jdou přes stejné SMTP jako photo walk. Přístup do adminu mají stejní lidé jako do `/admin/photowalk` (`ADMIN_EMAILS` a `PHOTOWALK_ADMIN_EMAILS`).
 3. Nepovinné: `SETKANI_NOTIFY_EMAILS` (jinak se použije `PHOTOWALK_NOTIFY_EMAILS`) pro upozornění, když si host odpověď rozmyslí nebo když přijde nová odpověď přes společný odkaz.
 

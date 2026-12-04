@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { requireSetkaniAdmin } from '@/lib/auth';
 import PageHead from '@/components/admin/PageHead';
 import { SETKANI } from '@/lib/config';
-import { atStart, finalAnswer, listInvites, SAMPLE_TOKEN, setkaniReady, type Answer, type Invite } from '@/lib/setkani';
+import { atStart, finalAnswer, listInvites, SAMPLE_TOKEN, setkaniReady, trackingReady, type Answer, type Invite } from '@/lib/setkani';
 import { inviteEmail, reminderEmail } from '@/lib/setkani-email';
 import { adminLang } from '@/lib/admin-lang-server';
 import type { AdminDates, T } from '@/lib/admin-lang';
@@ -57,6 +57,26 @@ create index if not exists setkani_invites_event_idx on public.setkani_invites (
 alter table public.setkani_invites enable row level security;
 revoke all on public.setkani_invites from anon, authenticated;`;
 
+const TRACKING_SQL = `alter table public.setkani_invites
+  add column if not exists invite_opened_at   timestamptz,
+  add column if not exists invite_viewed_at   timestamptz,
+  add column if not exists reminder_opened_at timestamptz,
+  add column if not exists reminder_viewed_at timestamptz;`;
+
+/** Under the send time: when the e-mail was first opened and when the guest first opened their page. */
+function Seen({ opened, viewed, answered, t, d }: { opened?: string | null; viewed?: string | null; answered: boolean } & L) {
+  const lines = [
+    opened ? `${t('e-mail otevřen', 'e-mail opened')} ${d.stamp(opened)}` : answered ? '' : t('e-mail neotevřen', 'e-mail not opened'),
+    viewed ? `${t('stránka otevřena', 'page opened')} ${d.stamp(viewed)}` : '',
+  ].filter(Boolean);
+  if (!lines.length) return null;
+  return (
+    <span className={opened || viewed ? 'muted' : undefined} style={{ display: 'block', marginTop: 4, lineHeight: 1.45, ...(opened || viewed ? {} : { color: '#b4472a' }) }}>
+      {lines.map((l, n) => <span key={n} style={{ display: 'block' }}>{l}</span>)}
+    </span>
+  );
+}
+
 function AnswerBadge({ value, at, empty, t, d }: { value: Answer | null; at: string | null; empty: string } & L) {
   if (!value) return <span className="att att-none">{empty}</span>;
   return (
@@ -68,8 +88,10 @@ function AnswerBadge({ value, at, empty, t, d }: { value: Answer | null; at: str
   );
 }
 
-function Row({ i, t, d }: { i: Invite } & L) {
+function Row({ i, t, d, tracking }: { i: Invite; tracking: boolean } & L) {
   const final = finalAnswer(i);
+  // Guests from the Brevo link got no tracking image, and they obviously saw the e-mail.
+  const tracked = tracking && i.source !== 'odkaz';
   const noAnswer = t('Bez odpovědi', 'No answer');
   return (
     <tr className={final === 'no' ? 'is-hidden' : undefined}>
@@ -78,9 +100,15 @@ function Row({ i, t, d }: { i: Invite } & L) {
         <div className="small"><a href={`mailto:${i.email}`}>{i.email}</a></div>
         <span className="badge" style={{ marginLeft: 0 }}>{source(i.source, t)}</span>
       </td>
-      <td className="small" style={{ whiteSpace: 'nowrap' }}>{i.invite_sent_at ? d.stamp(i.invite_sent_at) : <strong>{t('neodešla', 'not sent')}</strong>}</td>
+      <td className="small" style={{ whiteSpace: 'nowrap' }}>
+        {i.invite_sent_at ? d.stamp(i.invite_sent_at) : <strong>{t('neodešla', 'not sent')}</strong>}
+        {tracked && i.invite_sent_at && <Seen opened={i.invite_opened_at} viewed={i.invite_viewed_at} answered={Boolean(i.rsvp)} t={t} d={d} />}
+      </td>
       <td><AnswerBadge value={i.rsvp} at={i.rsvp_at} empty={i.invite_sent_at ? noAnswer : '-'} t={t} d={d} /></td>
-      <td className="small" style={{ whiteSpace: 'nowrap' }}>{i.reminder_sent_at ? d.stamp(i.reminder_sent_at) : <span className="muted">-</span>}</td>
+      <td className="small" style={{ whiteSpace: 'nowrap' }}>
+        {i.reminder_sent_at ? d.stamp(i.reminder_sent_at) : <span className="muted">-</span>}
+        {tracking && i.reminder_sent_at && <Seen opened={i.reminder_opened_at} viewed={i.reminder_viewed_at} answered={Boolean(i.reconfirm)} t={t} d={d} />}
+      </td>
       <td><AnswerBadge value={i.reconfirm} at={i.reconfirm_at} empty={i.reminder_sent_at ? noAnswer : '-'} t={t} d={d} /></td>
       <td>
         {final === 'yes' ? (
@@ -134,6 +162,7 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
   const { ok, err } = await searchParams;
   const { t, d } = await adminLang();
   const ready = await setkaniReady();
+  const tracking = ready && (await trackingReady());
   const all = ready ? await listInvites() : [];
 
   const notInvited = all.filter((i) => !i.invite_sent_at).length;
@@ -145,6 +174,13 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
   const remindedNoAnswer = coming.filter((i) => i.reminder_sent_at && !i.reconfirm).length;
   const reconfirmed = coming.filter((i) => i.reconfirm === 'yes').length;
   const cancelledAfterReminder = all.filter((i) => i.reconfirm === 'no' && finalAnswer(i) === 'no').length;
+  // Tracking only covers invitations sent from here (the Brevo link has no tracking image).
+  const tracked = invited.filter((i) => i.source !== 'odkaz');
+  const openedInvite = tracked.filter((i) => i.invite_opened_at).length;
+  const viewedInvite = tracked.filter((i) => i.invite_viewed_at).length;
+  const silent = tracked.filter((i) => !i.invite_opened_at && !i.invite_viewed_at && !finalAnswer(i)).length;
+  const reminded = all.filter((i) => i.reminder_sent_at);
+  const openedReminder = reminded.filter((i) => i.reminder_opened_at).length;
   const notifyTeam = Boolean((process.env.SETKANI_NOTIFY_EMAILS || process.env.PHOTOWALK_NOTIFY_EMAILS || '').trim());
   const started = new Date() >= new Date(SETKANI.start);
   // The e-mails stay Czech; the admin quotes their real subject.
@@ -212,6 +248,16 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
               </p>
             </div>
 
+            {!tracking && (
+              <div className="alert alert-info">
+                {t(
+                  'Pro sledování, kdo pozvánku a připomínku otevřel, je potřeba jednou spustit v Supabase (SQL Editor → New query) tenhle kód. Je i v repu jako supabase/setkani-sledovani.sql. Do té doby všechno ostatní funguje, jen se otevření nezapisují.',
+                  'To see who opened the invitation and the reminder, run this once in Supabase (SQL Editor → New query). It is also in the repo as supabase/setkani-sledovani.sql. Everything else works meanwhile; opens are just not recorded.',
+                )}
+                <pre className="pw-sql">{TRACKING_SQL}</pre>
+              </div>
+            )}
+
             <div className="card">
               <div className="stats">
                 <div className="stat"><div className="stat-num">{all.length}</div><div className="muted">{t('hostů v seznamu', 'guests on the list')}</div></div>
@@ -268,6 +314,21 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
                   'The e-mail "Pozvánka: novinky OPPO, které ještě nikdo neviděl" (Invitation: OPPO news nobody has seen yet) with the buttons Ano, přijdu / Nemůžu (Yes, I\'ll come / I can\'t). The products are not named, only that nobody has seen them yet. Each guest gets their own link, so do not forward the invitation.',
                 )}
               </p>
+              {tracking && tracked.length > 0 && (
+                <>
+                  <div className="stats" style={{ marginTop: 18 }}>
+                    <div className="stat"><div className="stat-num">{openedInvite} / {tracked.length}</div><div className="muted">{t('otevřelo pozvánku', 'opened the invitation')}</div></div>
+                    <div className="stat"><div className="stat-num">{viewedInvite}</div><div className="muted">{t('otevřelo stránku z odkazu', 'opened their page')}</div></div>
+                    <div className="stat"><div className="stat-num">{silent}</div><div className="muted">{t('nic neotevřelo ani neodpovědělo', 'opened nothing, no answer')}</div></div>
+                  </div>
+                  <p className="small muted" style={{ margin: '10px 0 0', maxWidth: '62em' }}>
+                    {t(
+                      'Otevření je orientační: iPhone a Mail na Macu načítají obrázky předem, takže se e-mail může ukázat jako otevřený, i když ho host neviděl. Outlook je naopak často blokuje. Firemní bezpečnostní skenery můžou otevřít i stránku. Jistá je jen odpověď.',
+                      'Opens are a rough guide: iPhone and Mac Mail load images in advance, so an e-mail can show as opened when the guest never saw it, while Outlook often blocks them. Company security scanners can open the page too. Only the answer is certain.',
+                    )}
+                  </p>
+                </>
+              )}
               <div className="row-actions" style={{ marginTop: 16 }}>
                 <form action={sendInvites}>
                   <input type="hidden" name="mode" value="nove" />
@@ -322,6 +383,9 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
                 <div className="stat"><div className="stat-num">{reconfirmed}</div><div className="muted">{t('potvrdilo znovu', 'confirmed again')}</div></div>
                 <div className="stat"><div className="stat-num">{remindedNoAnswer}</div><div className="muted">{t('připomínka bez odpovědi', 'reminder, no answer')}</div></div>
                 <div className="stat"><div className="stat-num">{cancelledAfterReminder}</div><div className="muted">{t('zrušilo po připomínce', 'cancelled after the reminder')}</div></div>
+                {tracking && reminded.length > 0 && (
+                  <div className="stat"><div className="stat-num">{openedReminder} / {reminded.length}</div><div className="muted">{t('otevřelo připomínku', 'opened the reminder')}</div></div>
+                )}
               </div>
               <div className="row-actions" style={{ marginTop: 16 }}>
                 <form action={sendReminders}>
@@ -360,7 +424,7 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
                       <th>{t('Akce', 'Actions')}</th>
                     </tr>
                   </thead>
-                  <tbody>{all.map((i) => <Row key={i.id} i={i} t={t} d={d} />)}</tbody>
+                  <tbody>{all.map((i) => <Row key={i.id} i={i} t={t} d={d} tracking={tracking} />)}</tbody>
                 </table>
               )}
             </div>

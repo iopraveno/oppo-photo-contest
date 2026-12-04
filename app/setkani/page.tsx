@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { SETKANI } from '@/lib/config';
-import { answersOpen, atStart, emailFromLink, finalAnswer, findInviteByToken, isEmail, onDay, SAMPLE_TOKEN, type Invite } from '@/lib/setkani';
+import { answersOpen, atStart, emailFromLink, finalAnswer, findInviteByToken, isEmail, markSeen, onDay, SAMPLE_TOKEN, type Invite } from '@/lib/setkani';
 import { answerByEmail, answerInvite, answerOpen } from './actions';
 import { nb, Answer, BadLink, CalendarButtons, Closed, Facts, NO_PHOTOS, sampleInvite, SaveError, Shell } from './ui';
 
@@ -39,6 +39,8 @@ export default async function InvitePage({ searchParams }: { searchParams: Searc
   const sample = t === SAMPLE_TOKEN;
   const invite: Invite | null = sample ? sampleInvite(ukazka) : t ? await findInviteByToken(t) : null;
   const answer = invite ? finalAnswer(invite) : null;
+  // First visit from the invitation, for the admin (opening the page saves no answer).
+  if (invite && !sample && !invite.invite_viewed_at) await markSeen(invite.token, 'invite_viewed_at');
 
   let title: string;
   let body: ReactNode;
