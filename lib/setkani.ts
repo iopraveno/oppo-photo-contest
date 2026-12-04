@@ -9,7 +9,8 @@ import { SURVEY_VERSIONS, listResponses } from './survey-data';
 // and a reminder a few days before (answer again on /setkani/pripominka). The latest answer counts.
 
 export type Answer = 'yes' | 'no';
-export type InviteSource = 'rucne' | 'photowalk' | 'dotaznik';
+/** odkaz = the guest filled in the form behind the shared link in the Brevo invitation. */
+export type InviteSource = 'rucne' | 'photowalk' | 'dotaznik' | 'odkaz';
 
 export type Invite = {
   id: string;
@@ -37,8 +38,13 @@ export const SAMPLE_TOKEN = 'ukazka';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Link from the invitation. `v` only pre-selects a button: e-mail scanners open links, so nothing is saved on GET. */
+/** Personal link to the invitation page; without a token it is the shared link to the form (for the Brevo invitation). */
 export function inviteUrl(token: string, choice?: 'ano' | 'ne') {
-  return `${SETKANI_URL}?t=${encodeURIComponent(token)}${choice ? `&v=${choice}` : ''}`;
+  const params = new URLSearchParams();
+  if (token) params.set('t', token);
+  if (choice) params.set('v', choice);
+  const q = params.toString();
+  return q ? `${SETKANI_URL}?${q}` : SETKANI_URL;
 }
 
 /** Link from the reminder. */
@@ -75,6 +81,19 @@ export async function listInvites(): Promise<Invite[]> {
   }
   return (data ?? []) as Invite[];
 }
+
+export async function findInviteByEmail(email: string): Promise<Invite | null> {
+  if (!isSupabaseConfigured()) return null;
+  const { data, error } = await createAdminClient().from(TABLE).select('*').eq('event', SETKANI.slug).eq('email', email.toLowerCase()).maybeSingle();
+  if (error) {
+    console.error('findInviteByEmail failed:', error.message);
+    return null;
+  }
+  return (data as Invite) ?? null;
+}
+
+/** A single e-mail address typed into the form. */
+export const isEmail = (value: string) => /^[^\s@<>,;:"'()[\]]+@[^\s@<>,;:"'()[\]]+\.[a-z]{2,}$/i.test(value);
 
 export async function findInviteByToken(token: string): Promise<Invite | null> {
   if (!UUID.test(token) || !isSupabaseConfigured()) return null;

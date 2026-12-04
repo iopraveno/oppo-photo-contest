@@ -63,7 +63,7 @@ export function Answer({ action, token, answer, label, primary }: { action: (for
   );
 }
 
-export function Facts({ invite, phone = false }: { invite: Invite; phone?: boolean }) {
+export function Facts({ invite, phone = false }: { invite?: Invite; phone?: boolean }) {
   return (
     <dl className="pw-rsvp-facts">
       <div><dt>Kdy</dt><dd>{dayLabel()}, {timeLabel()}</dd></div>
@@ -73,7 +73,7 @@ export function Facts({ invite, phone = false }: { invite: Invite; phone?: boole
           {SETKANI.place}, {SETKANI.address}, <a href={SETKANI.mapsUrl} target="_blank" rel="noopener noreferrer">{SETKANI.transport}</a>
         </dd>
       </div>
-      <div><dt>Pozvánka</dt><dd>{invite.name || invite.email}</dd></div>
+      {invite && <div><dt>Pozvánka</dt><dd>{invite.name || invite.email}</dd></div>}
       {phone && (
         <div>
           <dt>Telefon</dt>

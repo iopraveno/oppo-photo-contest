@@ -179,12 +179,20 @@ export default function PrivacyPage() {
           u zpracovatelů uvedených v bodě 4; tvoje práva popisuje bod 8.
         </p>
 
-        <h2>12. Změny</h2>
+        <h2 id="setkani">12. Uzavřená ukázka novinek</h2>
+        <p>
+          Na uzavřenou ukázku novinek OPPO zveme hosty e-mailem. Kdo pozvánku potvrdí nebo odmítne, u toho ukládáme jméno, e-mail,
+          odpověď a čas odpovědi a kdy jsme mu poslali pozvánku a připomínku. Údaje použijeme jen k organizaci ukázky: potvrzení
+          účasti, připomínce před akcí a zprávám o změnách. Základem je tvoje odpověď na pozvánku (čl. 6 odst. 1 písm. b) GDPR).
+          Údaje zpracovávají stejní zpracovatelé jako u soutěže (bod 4) a smažeme je nejpozději 30 dní po akci.
+        </p>
+
+        <h2>13. Změny</h2>
         <p>
           Tyto zásady můžeme upravit, například když se změní způsob provozu soutěže. Aktuální znění najdeš vždy na této stránce.
           Pravidla soutěže jsou na stránce <Link href="/pravidla">Pravidla soutěže</Link>.
         </p>
-        <p className="muted small">Poslední aktualizace: 23. listopadu 2026</p>
+        <p className="muted small">Poslední aktualizace: 4. prosince 2026</p>
       </div>
     </section>
   );

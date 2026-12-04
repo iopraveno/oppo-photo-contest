@@ -561,6 +561,8 @@ html:has([data-anketa]), body:has([data-anketa]) { background: #f7f7f9; }
 .sk-inner { max-width: 720px; padding-top: clamp(16px, 5vw, 56px); }
 .sk-card .alert { margin: 0 0 20px; }
 .sk-note { margin: 22px 0 0; max-width: 40em; }
+.sk-form { margin-top: 24px; max-width: none; }
+.sk-form .pw-rsvp-actions { margin-top: 8px; }
 
 /* Admin: own layout with a menu of activities (app/admin/layout.tsx) */
 .adm { display: grid; grid-template-columns: 272px minmax(0, 1fr); min-height: 100vh; background: #f4f2ee; }

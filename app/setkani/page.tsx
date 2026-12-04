@@ -2,31 +2,83 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { SETKANI } from '@/lib/config';
 import { answersOpen, atStart, finalAnswer, findInviteByToken, onDay, SAMPLE_TOKEN, type Invite } from '@/lib/setkani';
-import { answerInvite } from './actions';
+import { answerInvite, answerOpen } from './actions';
 import { nb, Answer, BadLink, CalendarButtons, Closed, Facts, NO_PHOTOS, sampleInvite, SaveError, Shell } from './ui';
 
 export const dynamic = 'force-dynamic';
 
-// Hidden page: reachable only through the personal link in the invitation, not linked from the site and kept out of search.
+// Hidden page: reachable only through the link in the invitation, not linked from the site and kept out of search.
+// With ?t= it is the guest's personal page; without it, the form behind the shared link in the Brevo invitation.
 export const metadata: Metadata = {
   title: 'Pozvánka na uzavřenou ukázku novinek OPPO',
   robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
   referrer: 'no-referrer',
 };
 
-type Search = Promise<{ t?: string; v?: string; chyba?: string; ukazka?: string }>;
+type Search = Promise<{ t?: string; v?: string; chyba?: string; ukazka?: string; jmeno?: string; email?: string }>;
 
 
 export default async function InvitePage({ searchParams }: { searchParams: Search }) {
-  const { t = '', v, chyba, ukazka } = await searchParams;
+  const { t = '', v, chyba, ukazka, jmeno = '', email = '' } = await searchParams;
   const sample = t === SAMPLE_TOKEN;
-  const invite: Invite | null = sample ? sampleInvite(ukazka) : await findInviteByToken(t);
+  const invite: Invite | null = sample ? sampleInvite(ukazka) : t ? await findInviteByToken(t) : null;
   const answer = invite ? finalAnswer(invite) : null;
 
   let title: string;
   let body: ReactNode;
 
-  if (!invite) {
+  if (!t && !answersOpen()) {
+    title = 'Ukázka už začala';
+    body = <Closed />;
+  } else if (!t) {
+    // Shared link from the Brevo invitation: who are you, and are you coming?
+    const wantsNo = v === 'ne';
+    title = wantsNo ? 'Opravdu nemůžete?' : nb(`Přijdete ${onDay()}?`);
+    body = (
+      <>
+        <p className="pw-rsvp-text">
+          {wantsNo
+            ? 'Škoda. Napište nám prosím jméno a e-mail, ať víme, s kým nepočítat.'
+            : 'Ukážeme vám dvě novinky, které zatím nejsou na trhu a mimo OPPO je skoro nikdo neviděl. Napište nám jméno a e-mail, na který vám přišla pozvánka.'}
+        </p>
+        <Facts />
+        {chyba === 'udaje' && <p className="alert alert-err">Vyplňte prosím jméno a e-mail, na který vám přišla pozvánka.</p>}
+        <form action={answerOpen} className="form sk-form">
+          <div className="field">
+            <label htmlFor="sk-name">Jméno a příjmení</label>
+            <input id="sk-name" name="name" className="input" autoComplete="name" defaultValue={jmeno} required maxLength={120} />
+          </div>
+          <div className="field">
+            <label htmlFor="sk-email">E-mail</label>
+            <input id="sk-email" name="email" type="email" className="input" autoComplete="email" inputMode="email" defaultValue={email} required maxLength={200} />
+          </div>
+          {/* Honeypot: hidden from people, bots fill it in. */}
+          <div className="pw-hp" aria-hidden="true">
+            <label htmlFor="sk-website">Web</label>
+            <input id="sk-website" name="website" tabIndex={-1} autoComplete="off" />
+          </div>
+          <div className="pw-rsvp-actions">
+            {wantsNo ? (
+              <>
+                <button type="submit" name="answer" value="no" className="btn btn-black">Nemůžu</button>
+                <button type="submit" name="answer" value="yes" className="btn btn-ghost">Ale ne, přijdu</button>
+              </>
+            ) : (
+              <>
+                <button type="submit" name="answer" value="yes" className="btn btn-black">Ano, přijdu</button>
+                <button type="submit" name="answer" value="no" className="btn btn-ghost">Nemůžu</button>
+              </>
+            )}
+          </div>
+        </form>
+        <p className="small muted sk-note">
+          Jméno a e-mail použijeme jen k organizaci ukázky (
+          <a href="/ochrana-osobnich-udaju#setkani" target="_blank" rel="noopener noreferrer">ochrana osobních údajů</a>).
+          {!wantsNo && ` Pozvánka je osobní, prosíme, nepřeposílejte ji.${SETKANI.noPhotos ? ` ${NO_PHOTOS}` : ''}`}
+        </p>
+      </>
+    );
+  } else if (!invite) {
     title = 'Odkaz nesedí';
     body = <BadLink />;
   } else if (!answersOpen()) {

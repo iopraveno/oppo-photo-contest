@@ -119,13 +119,15 @@ Jak to funguje:
 3. Pár dní před akcí **Poslat připomínku**: odejde jen těm, kdo řekli ano. Ti na `/setkani/pripominka` potvrdí ještě jednou, nebo účast zruší.
 4. Platí vždy poslední odpověď. Kdo se ozve telefonem, tomu odpověď nastavíš v adminu (Označit: přijde / nepřijde). Export hostů je v CSV.
 
+Pozvánku jde poslat i přes Brevo (stejně jako u photo walku): v `/admin/setkani` stáhneš **HTML pro Brevo**. Má jeden společný odkaz na `/setkani` bez tokenu a odkaz na odhlášení `{{ unsubscribe }}`. Host na stránce vyplní jméno a e-mail a odpoví. Kdo už je v seznamu, tomu se odpověď jen zapíše; kdo ne, přidá se se štítkem „přes odkaz“. Kdo řekne ano, tomu přes SMTP hned odejde potvrzení s osobním odkazem (může v něm odpověď změnit) a připomínka se pak posílá z adminu jako obvykle.
+
 Odkazy v e-mailech nic neukládají samy o sobě (e-mailové skenery odkazy otevírají), odpověď se uloží až po klepnutí na tlačítko na stránce. Testovací e-maily z adminu otevřou ukázkovou stránku `?t=ukazka`, která nic neukládá.
 
 Spuštění:
 
 1. **Supabase → SQL Editor**: vlož obsah `supabase/setkani.sql` → Run (tabulka `setkani_invites`).
 2. E-maily jdou přes stejné SMTP jako photo walk. Přístup do adminu mají stejní lidé jako do `/admin/photowalk` (`ADMIN_EMAILS` a `PHOTOWALK_ADMIN_EMAILS`).
-3. Nepovinné: `SETKANI_NOTIFY_EMAILS` (jinak se použije `PHOTOWALK_NOTIFY_EMAILS`) pro upozornění, když si host odpověď rozmyslí.
+3. Nepovinné: `SETKANI_NOTIFY_EMAILS` (jinak se použije `PHOTOWALK_NOTIFY_EMAILS`) pro upozornění, když si host odpověď rozmyslí nebo když přijde nová odpověď přes společný odkaz.
 
 Datum, čas, místo, telefon a poznámka o focení vzorků jsou v `lib/config.ts` (`SETKANI`).
 

@@ -4,7 +4,7 @@ import { requireSetkaniAdmin } from '@/lib/auth';
 import PageHead from '@/components/admin/PageHead';
 import { SETKANI } from '@/lib/config';
 import { atStart, finalAnswer, listInvites, SAMPLE_TOKEN, setkaniReady, type Answer, type Invite } from '@/lib/setkani';
-import { reminderEmail } from '@/lib/setkani-email';
+import { inviteEmail, reminderEmail } from '@/lib/setkani-email';
 import { adminLang } from '@/lib/admin-lang-server';
 import type { AdminDates, T } from '@/lib/admin-lang';
 import { isMailConfigured, mailSetupSummary } from '@/lib/mail';
@@ -32,7 +32,8 @@ export async function generateMetadata(): Promise<Metadata> {
 type Search = Promise<{ ok?: string; err?: string }>;
 
 type L = { t: T; d: AdminDates };
-const source = (s: string, t: T) => ({ rucne: t('ručně', 'manual'), photowalk: 'photo walk', dotaznik: t('dotazník', 'survey') })[s] ?? s;
+const source = (s: string, t: T) =>
+  ({ rucne: t('ručně', 'manual'), photowalk: 'photo walk', dotaznik: t('dotazník', 'survey'), odkaz: t('přes odkaz', 'via link') })[s] ?? s;
 
 const MIGRATION = `create extension if not exists pgcrypto;
 create table if not exists public.setkani_invites (
@@ -148,6 +149,7 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
   const started = new Date() >= new Date(SETKANI.start);
   // The e-mails stay Czech; the admin quotes their real subject.
   const reminderSubject = reminderEmail(SAMPLE_TOKEN).subject;
+  const inviteSubject = inviteEmail('').subject;
 
   return (
     <section className="section">
@@ -283,6 +285,28 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
                   <button className="btn btn-ghost btn-small" type="submit">{t('Ukázku na', 'Sample to')} {user.email}</button>
                 </form>
                 <a className="btn btn-ghost btn-small" href="/setkani?t=ukazka" target="_blank" rel="noopener noreferrer">{t('Ukázka stránky', 'Sample page')}</a>
+              </div>
+
+              <div style={{ marginTop: 22, paddingTop: 18, borderTop: '1px solid rgba(20, 20, 20, 0.1)' }}>
+                <h3 style={{ fontSize: 17, margin: '0 0 6px' }}>{t('Nebo přes Brevo', 'Or through Brevo')}</h3>
+                <p className="small muted" style={{ maxWidth: '62em', margin: 0 }}>
+                  {t(
+                    'Stejná pozvánka se společným odkazem, bez osobních tokenů. Host na stránce vyplní jméno a e-mail a objeví se tady sám se štítkem „přes odkaz“, hosty předem přidávat nemusíš. Kdo řekne ano, tomu hned přijde potvrzení s osobním odkazem a připomínku mu pak pošleš odsud. HTML vlož v Brevu do editoru vlastního kódu, odkaz na odhlášení v něm už je.',
+                    'The same invitation with one shared link, no personal tokens. Guests fill in their name and e-mail on the page and show up here on their own, marked "via link"; no need to add them first. Whoever says yes gets a confirmation with their personal link straight away, and you send the reminder from here. Paste the HTML into Brevo\'s custom-code editor; the unsubscribe link is already in it.',
+                  )}
+                </p>
+                <p className="small" style={{ margin: '10px 0 0' }}>
+                  {t('Předmět', 'Subject')}: <code>{inviteSubject}</code>
+                </p>
+                <div className="row-actions" style={{ marginTop: 12 }}>
+                  <a className="btn btn-black btn-small" href="/admin/setkani/brevo">{t('Stáhnout HTML pro Brevo', 'Download HTML for Brevo')}</a>
+                  <a className="btn btn-ghost btn-small" href="/setkani?v=ano" target="_blank" rel="noopener noreferrer">
+                    {t('Stránka s formulářem', 'Form page')} ↗
+                  </a>
+                </div>
+                <p className="small muted" style={{ margin: '8px 0 0' }}>
+                  {t('Formulář je ostrý: co na něm odešleš, uloží se do seznamu.', 'The form is live: whatever you submit there is saved to the list.')}
+                </p>
               </div>
             </div>
 

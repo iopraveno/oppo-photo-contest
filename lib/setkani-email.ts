@@ -1,6 +1,6 @@
 import 'server-only';
 import { ORGANIZER, SETKANI, SITE_URL } from './config';
-import { atStart, dayLabel, dayLabelCap, inviteUrl, onDay, onWeekday, reminderUrl, timeLabel, type Invite } from './setkani';
+import { atStart, dayLabel, dayLabelCap, googleCalendarUrl, inviteUrl, onDay, onWeekday, reminderUrl, timeLabel, type Invite } from './setkani';
 import type { Mail } from './mail';
 
 // Table-based HTML so it renders the same in Gmail, Outlook and Apple Mail. Same look as the photo walk e-mails.
@@ -12,7 +12,7 @@ const ORANGE = '#F07C2E';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-function layout(opts: { preheader: string; title: string; headline: string; body: string }) {
+function layout(opts: { preheader: string; title: string; headline: string; body: string; footer?: string }) {
   return `<!DOCTYPE html>
 <html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="x-apple-disable-message-reformatting"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">
@@ -36,7 +36,7 @@ function layout(opts: { preheader: string; title: string; headline: string; body
   </td></tr>
   <tr><td class="px" style="background-color:#FAF8F4;padding:44px 48px 44px 48px;">${opts.body}</td></tr>
   <tr><td class="px" style="background-color:#0E0E0D;padding:28px 48px 30px 48px;${F}font-size:12px;line-height:19px;color:#8A857C;">
-    Máte dotaz? Stačí odpovědět na tento e-mail.<br>${esc(ORGANIZER.name)}, autorizovaný distributor značky OPPO pro ČR
+    Máte dotaz? Stačí odpovědět na tento e-mail.<br>${esc(ORGANIZER.name)}, autorizovaný distributor značky OPPO pro ČR${opts.footer ?? ''}
   </td></tr>
 </table>
 </td></tr></table>
@@ -74,10 +74,16 @@ const phoneRow = (note: string): [string, string] => [
 ];
 const noPhotosText = 'Novinky jsou zatím vývojové vzorky, proto je prosím nefoťte ani nenatáčejte. Díky za pochopení.';
 
-/** The invitation: a personal link to /setkani where the guest answers. */
-export function inviteEmail(token: string): Mail {
+/**
+ * The invitation. With a token: personal link to /setkani where one tap answers (sent from the admin).
+ * Without a token: the shared link for Brevo, where the guest fills in name and e-mail; `brevo` adds Brevo's unsubscribe link.
+ */
+export function inviteEmail(token: string, opts: { brevo?: boolean } = {}): Mail {
   const yes = inviteUrl(token, 'ano');
   const no = inviteUrl(token, 'ne');
+  const how = token
+    ? 'Tlačítko otevře stránku, kde odpověď jedním klepnutím potvrdíte.'
+    : 'Tlačítko otevře stránku, kde stačí doplnit jméno a e-mail.';
   const intro =
     'chystáme dvě novinky, které zatím nejsou na trhu a mimo OPPO je skoro nikdo neviděl. Než je pustíme dál, chceme je ukázat malé skupině lidí, na jejichž názoru nám záleží.';
   const why = 'Budete je mít v ruce, vyzkoušíte si je a řeknete nám na rovinu, co se vám líbí, co byste změnili a komu byste je doporučili.';
@@ -94,7 +100,7 @@ export function inviteEmail(token: string): Mail {
       ${button(yes, 'Ano, přijdu', true)}
       ${button(no, 'Nemůžu', false)}
     </div>
-    ${muted('Tlačítko otevře stránku, kde odpověď jedním klepnutím potvrdíte. Dejte nám prosím vědět co nejdřív, ať víme, s kolika lidmi počítat.', 6)}
+    ${muted(`${how} Dejte nám prosím vědět co nejdřív, ať víme, s kolika lidmi počítat.`, 6)}
     ${muted(`Pozvánka je osobní, prosíme, nepřeposílejte ji.${SETKANI.noPhotos ? ` ${noPhotosText}` : ''}`, 24)}
     ${p('Těšíme se na vás,<br><strong>tým OPPO Česko</strong>', 24)}`;
   const text = [
@@ -123,6 +129,60 @@ export function inviteEmail(token: string): Mail {
       preheader: `${onDay().replace(/^./, (c) => c.toUpperCase())} ${atStart()} vám v Praze ukážeme dvě novinky, které zatím nejsou na trhu. Potvrďte prosím účast.`,
       title: 'Pozvánka na uzavřenou ukázku novinek OPPO',
       headline: 'Uvidíte to<br>jako první.',
+      body,
+      // Brevo fills in {{ unsubscribe }} itself when the campaign goes out.
+      footer: opts.brevo ? '<br><a href="{{ unsubscribe }}" target="_blank" style="color:#8A857C;text-decoration:underline;">Odhlásit odběr</a>' : '',
+    }),
+    text: opts.brevo ? `${text}
+
+Odhlásit odběr: {{ unsubscribe }}` : text,
+  };
+}
+
+/** Right after someone says yes through the form behind the shared link: the details and their own link to change the answer. */
+export function confirmEmail(token: string): Mail {
+  const change = inviteUrl(token, 'ne');
+  const intro = `díky, že přijdete. ${onDay().replace(/^./, (c) => c.toUpperCase())} ${atStart()} vám ve ${SETKANI.place} ukážeme dvě novinky, které zatím nejsou na trhu. Pár dní předem vám ještě pošleme krátkou připomínku.`;
+  const body = `
+    ${h1('Počítáme s vámi')}
+    ${p('Dobrý den,', 22)}
+    ${p(intro)}
+    ${details([
+      ['Kdy', `${when()}<br><span style="color:#5F5A53;">sraz ${atStart()}, začínáme včas</span>`],
+      ['Kde', where()],
+      phoneRow('kdybyste nestíhali nebo nás nemohli najít, stačí zavolat nebo napsat'),
+    ])}
+    <div style="padding-top:26px;">
+      ${button(googleCalendarUrl(), 'Přidat do kalendáře', true)}
+    </div>
+    ${muted(`Plány se změnily? <a href="${change}" target="_blank" style="color:#141414;text-decoration:underline;">Dejte nám vědět tady</a>, stačí jedno klepnutí.`, 6)}
+    ${SETKANI.noPhotos ? muted(noPhotosText, 24) : ''}
+    ${p('Těšíme se na vás,<br><strong>tým OPPO Česko</strong>', 24)}`;
+  const text = [
+    'Počítáme s vámi',
+    '',
+    'Dobrý den,',
+    intro,
+    '',
+    `Kdy: ${when()}, sraz ${atStart()}`,
+    `Kde: ${SETKANI.place}, ${SETKANI.address} (${SETKANI.transport})`,
+    `Mapa: ${SETKANI.mapsUrl}`,
+    `Telefon: ${SETKANI.contactPhone}`,
+    '',
+    `Přidat do kalendáře: ${googleCalendarUrl()}`,
+    `Plány se změnily? Dejte nám vědět tady: ${change}`,
+    ...(SETKANI.noPhotos ? ['', noPhotosText] : []),
+    '',
+    'Těšíme se na vás,',
+    'tým OPPO Česko',
+  ].join('\n');
+  return {
+    to: '',
+    subject: `Máte potvrzenou účast: ${dayLabel()} ${atStart()}`,
+    html: layout({
+      preheader: `Díky, že přijdete. Tady je všechno pohromadě, i odkaz pro případ, že by se plány změnily.`,
+      title: 'Potvrzená účast na ukázce novinek OPPO',
+      headline: `Uvidíme se<br>${`${onWeekday()} ${atStart()}`.replace(/(^| )(v|ve) /g, '$1$2&nbsp;')}.`,
       body,
     }),
     text,
@@ -181,12 +241,19 @@ export function reminderEmail(token: string): Mail {
 }
 
 /** Heads-up for the team when a guest who had said yes cancels, or someone changes their mind. */
-export function changeNotifyEmail(i: Pick<Invite, 'name' | 'email'>, answer: 'yes' | 'no', stage: 'pozvanka' | 'pripominka', coming: number): Mail {
+export function changeNotifyEmail(
+  i: Pick<Invite, 'name' | 'email'>,
+  answer: 'yes' | 'no',
+  stage: 'pozvanka' | 'pripominka' | 'odkaz',
+  coming: number,
+  fresh = false,
+): Mail {
   const who = i.name || i.email;
+  const from = stage === 'pozvanka' ? 'z pozvánky' : stage === 'pripominka' ? 'z připomínky' : 'z formuláře za odkazem v pozvánce z Brevo';
   const lines = [
-    answer === 'no' ? `${who} nakonec nepřijde.` : `${who} nakonec přijde.`,
+    fresh ? (answer === 'no' ? `${who} nepřijde.` : `${who} přijde.`) : answer === 'no' ? `${who} nakonec nepřijde.` : `${who} nakonec přijde.`,
     `E-mail: ${i.email}`,
-    `Odpověď z ${stage === 'pozvanka' ? 'pozvánky' : 'připomínky'}.`,
+    `Odpověď ${from}.`,
     '',
     `Teď přijde ${coming} ${coming === 1 ? 'host' : coming >= 2 && coming <= 4 ? 'hosté' : 'hostů'}.`,
     `Přehled: ${SITE_URL}/admin/setkani`,
