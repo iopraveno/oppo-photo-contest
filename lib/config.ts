@@ -111,7 +111,7 @@ export const SETKANI = {
   transport: PHOTOWALK.transport,
   mapsUrl: PHOTOWALK.mapsUrl,
   // For guests on the day: running late, can't find the place, can't come.
-  contactPhone: PHOTOWALK.contactPhone,
+  contactPhone: '+420 776 087 273',
   // Pre-production samples: no photos or videos of the devices.
   noPhotos: true,
 } as const;
