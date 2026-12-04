@@ -112,10 +112,12 @@ export async function GET(request: NextRequest) {
     const ans = (a: string | null) => (a === 'yes' ? t('prijde', 'coming') : a === 'no' ? t('neprijde', 'not coming') : '');
     body = csv([
       lang === 'en'
-        ? ['name', 'email', 'source', 'invite_sent', 'invite_answer', 'invite_answer_at', 'reminder_sent', 'reminder_answer', 'reminder_answer_at', 'current']
-        : ['jmeno', 'email', 'zdroj', 'pozvanka_odeslana', 'odpoved_pozvanka', 'odpoved_pozvanka_cas', 'pripominka_odeslana', 'odpoved_pripominka', 'odpoved_pripominka_cas', 'plati'],
+        ? ['name', 'email', 'source', 'invite_sent', 'invite_answer', 'invite_answer_at', 'reminder_sent', 'reminder_answer', 'reminder_answer_at', 'current', 'SETKANI_TOKEN']
+        : ['jmeno', 'email', 'zdroj', 'pozvanka_odeslana', 'odpoved_pozvanka', 'odpoved_pozvanka_cas', 'pripominka_odeslana', 'odpoved_pripominka', 'odpoved_pripominka_cas', 'plati', 'SETKANI_TOKEN'],
       ...(await listInvites()).map((i) => [
         i.name, i.email, i.source, i.invite_sent_at ?? '', ans(i.rsvp), i.rsvp_at ?? '', i.reminder_sent_at ?? '', ans(i.reconfirm), i.reconfirm_at ?? '', ans(finalAnswer(i)),
+        // Personal link token, for sending the same e-mails through Brevo ({{ contact.SETKANI_TOKEN }}).
+        i.token,
       ]),
     ]);
   } else if (type === 'fotky') {
