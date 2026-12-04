@@ -41,7 +41,6 @@ export function Shell({ title, sample, children }: { title: string; sample: bool
     <main className="sk">
       <div className="container sk-top">
         <BrandLogo brand="oppo" height={20} />
-        <span className="sk-top-label">Pozvánka<span className="sk-dot" aria-hidden="true" />Praha</span>
       </div>
       <div className="container sk-inner">
         <div className="pw-form-card sk-card">

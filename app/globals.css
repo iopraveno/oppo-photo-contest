@@ -558,8 +558,6 @@ html:has([data-anketa]), body:has([data-anketa]) { background: #f7f7f9; }
 /* Invite-only preview (/setkani, /setkani/pripominka): own minimal chrome, no contest header */
 .sk { min-height: 100vh; background: radial-gradient(ellipse at 80% -10%, #3a2a1a 0%, #141414 46%, #0b0b0b 100%); color: var(--white); padding-bottom: clamp(48px, 8vw, 96px); }
 .sk-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-top: 28px; padding-bottom: 28px; }
-.sk-top-label { display: inline-flex; align-items: center; font-size: 13px; color: #9a958c; }
-.sk-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #f07c2e; margin: 0 10px; }
 .sk-inner { max-width: 720px; padding-top: clamp(16px, 5vw, 56px); }
 .sk-card .alert { margin: 0 0 20px; }
 .sk-note { margin: 22px 0 0; max-width: 40em; }
