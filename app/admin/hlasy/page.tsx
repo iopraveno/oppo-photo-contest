@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
+import PageHead from '@/components/admin/PageHead';
 import { deleteVote, deleteVotesByIp } from '../actions';
 
 export const dynamic = 'force-dynamic';
@@ -42,13 +43,18 @@ export default async function VotesPage({ searchParams }: { searchParams: Search
   return (
     <section className="section">
       <div className="container" style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-        <div>
-          <p className="eyebrow"><Link href="/admin">← Administrace</Link></p>
-          <h1 className="section-title">Kontrola hlasů</h1>
-          <p className="muted">
-            Hledej skoky: hodně hlasů z jedné IP adresy nebo desítky hlasů pro jednu fotku během jedné hodiny. Podezřelé hlasy zruš.
-          </p>
-        </div>
+        <PageHead
+          title="Lovci světla: kontrola hlasů"
+          activity="soutez"
+          links={
+            <>
+              <Link className="btn btn-ghost btn-small" href="/admin/soutez">Fotky</Link>
+              <a className="btn btn-ghost btn-small" href="/api/admin/export?typ=hlasy">Export hlasů (CSV)</a>
+            </>
+          }
+        >
+          Hledej skoky: hodně hlasů z jedné IP adresy nebo desítky hlasů pro jednu fotku během jedné hodiny. Podezřelé hlasy zruš.
+        </PageHead>
         {ok && <p className="alert alert-ok">{ok}</p>}
         {err && <p className="alert alert-err">{err}</p>}
 

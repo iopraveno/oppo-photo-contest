@@ -17,7 +17,8 @@ Web fotosoutěže pro Instagram. Soutěžící dají fotku na Instagram s **#OPP
 | `/zebricek` | Pořadí podle hlasů |
 | `/prihlaseni` | Přihlášení e-mailem (6místný kód) |
 | `/pravidla` | **Návrh** pravidel, před spuštěním doplnit a nechat zkontrolovat |
-| `/admin` | Přidávání příspěvků, skrývání, mazání, exporty CSV |
+| `/admin` | Přehled všech akcí (soutěž, photo walk, dotazníky, ukázka novinek) se stavem a čísly; menu vlevo vede na jednotlivé akce |
+| `/admin/soutez` | Lovci světla: přidávání příspěvků, skrývání, mazání, exporty CSV |
 | `/admin/hlasy` | Kontrola hlasů: hlasy podle IP, skoky za hodinu, rušení hlasů |
 | `/photowalk` | Skrytá stránka photo walku s Martinem Rakem: přihláška, volná místa, program, mapa (bez odkazu v menu, mimo vyhledávače) |
 | `/admin/photowalk` | Přihlášky na photo walk: potvrzení místa, uvolnění, odmítnutí, export CSV |
@@ -138,7 +139,7 @@ Bez vyplněného Supabase běží web v ukázkovém režimu s vymyšlenými daty
 ## Denní práce moderátora
 
 1. Na Instagramu projdi hashtag **#OPPOLovciSvetla** a záložku **Označení** na profilu OPPO CZ.
-2. Pro každý vhodný příspěvek: zkopíruj odkaz (… → Kopírovat odkaz) a v `/admin` ho vlož spolu se jménem autora. Zaškrtni #ShotOnOPPO, pokud ho má v popisku.
+2. Pro každý vhodný příspěvek: zkopíruj odkaz (… → Kopírovat odkaz) a v `/admin/soutez` ho vlož spolu se jménem autora. Zaškrtni #ShotOnOPPO, pokud ho má v popisku.
 3. Administrace hlídá limit (1 fotka týdně, max 3 na osobu) a upozorní na duplicity.
 4. Kdo dal fotku jen na Instagram a nesplňuje pravidla (soukromý účet, album, mimo téma), tomu napiš komentář.
 5. Jednou denně mrkni do `/admin/hlasy` na podezřelé skoky.

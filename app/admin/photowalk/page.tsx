@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { isAdminEmail, requirePhotowalkAdmin } from '@/lib/auth';
+import { requirePhotowalkAdmin } from '@/lib/auth';
 import { PHOTOWALK } from '@/lib/config';
-import { attendanceReady, listSignups, thanksReady, type Signup } from '@/lib/photowalk';
+import { attendanceReady, eventDayLabel, eventTimeLabel, listSignups, thanksReady, type Signup } from '@/lib/photowalk';
+import PageHead from '@/components/admin/PageHead';
 import { isMailConfigured, mailSetupSummary } from '@/lib/mail';
 import Seats from '@/components/Seats';
 import {
@@ -164,7 +165,6 @@ function Table({ title, rows, full, empty, attendance = false }: { title: string
 
 export default async function PhotoWalkAdmin({ searchParams }: { searchParams: Search }) {
   const user = await requirePhotowalkAdmin();
-  const fullAdmin = isAdminEmail(user.email);
   const mail = mailSetupSummary();
   const { ok, err } = await searchParams;
   const all = await listSignups();
@@ -188,15 +188,20 @@ export default async function PhotoWalkAdmin({ searchParams }: { searchParams: S
   return (
     <section className="section">
       <div className="container" style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-        <div>
-          <h1 className="section-title" style={{ marginBottom: 12 }}>Photo walk s Martinem Rakem</h1>
-          <p className="muted">
-            Přihlášky z <Link href="/photowalk">/photowalk</Link>. Po kliknutí na „Potvrdit místo“ se zaplní čtvereček na webu a
-            účastníkovi odejde potvrzovací e-mail s pozvánkou do kalendáře.{' '}
-            {fullAdmin && <><Link href="/admin">Zpět do administrace</Link> |{' '}</>}
-            <a href="/api/admin/export?typ=photowalk">Export přihlášek (CSV)</a> | <Link href="/admin/setkani">Ukázka novinek 20. 12.</Link>
-          </p>
-        </div>
+        <PageHead
+          title="Photo walk s Martinem Rakem"
+          activity="photowalk"
+          meta={<span>{eventDayLabel()}, {eventTimeLabel()}, {PHOTOWALK.place}</span>}
+          links={
+            <>
+              <Link className="btn btn-ghost btn-small" href="/photowalk" target="_blank">Veřejná stránka ↗</Link>
+              <a className="btn btn-ghost btn-small" href="/api/admin/export?typ=photowalk">Export přihlášek (CSV)</a>
+            </>
+          }
+        >
+          Přihlášky z /photowalk. Po kliknutí na „Potvrdit místo“ se zaplní čtvereček na webu a účastníkovi odejde potvrzovací e-mail
+          s pozvánkou do kalendáře.
+        </PageHead>
 
         {ok && <p className="alert alert-ok">{ok}</p>}
         {err && <p className="alert alert-err">{err}</p>}

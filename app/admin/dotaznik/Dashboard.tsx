@@ -137,30 +137,21 @@ export default function Dashboard({
   const base = adminHref(version.key);
   const q = (id: string) => def.questions.find((x) => x.id === id);
   const head = (
-    <div className={s.head}>
-      <nav className={s.switch} aria-label="Verze dotazníku">
-        {SURVEY_VERSIONS.map((v) => (
-          <Link
-            key={v.def.slug}
-            href={adminHref(v.key)}
-            className={v.def.slug === def.slug ? s.switchOn : undefined}
-            aria-current={v.def.slug === def.slug ? 'page' : undefined}
-          >
-            {v.def.name}
-          </Link>
-        ))}
-      </nav>
-      <h1 className="section-title" style={{ marginBottom: 12 }}>{def.adminTitle}</h1>
+    <header className="adm-head">
+      <h1>{def.adminTitle}</h1>
+      <div className="adm-head-meta">
+        <span className="adm-status adm-status-live">Sbírá odpovědi</span>
+        <span>{def.name}</span>
+      </div>
       <p className="muted">
-        Odpovědi z <Link href={def.path}>{def.path}</Link>. Každý influencer nebo médium může dostat vlastní odkaz, třeba{' '}
+        Odpovědi z {def.path}. Každý influencer nebo médium může dostat vlastní odkaz, třeba{' '}
         <code>{siteUrl.replace(/^https?:\/\//, '')}{def.path}?src=jmeno</code>. Zdroj se pak ukáže v přehledu i v exportu.
       </p>
-      <div className={s.links}>
-        <a href={`/api/admin/export?typ=${version.exportType}`}>Export všech odpovědí (CSV pro Google Sheets a Excel)</a>
-        <Link href={def.path} target="_blank">Otevřít veřejnou stránku</Link>
-        {fullAdmin && <Link href="/admin">Zpět do administrace</Link>}
+      <div className="adm-head-links">
+        <Link className="btn btn-ghost btn-small" href={def.path} target="_blank">Veřejná stránka ↗</Link>
+        <a className="btn btn-ghost btn-small" href={`/api/admin/export?typ=${version.exportType}`}>Export odpovědí (CSV)</a>
       </div>
-    </div>
+    </header>
   );
 
   if (all === null) {

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { isAdminEmail, requireSetkaniAdmin } from '@/lib/auth';
+import { requireSetkaniAdmin } from '@/lib/auth';
+import PageHead from '@/components/admin/PageHead';
 import { SETKANI } from '@/lib/config';
 import { atStart, dayLabel, finalAnswer, listInvites, setkaniReady, timeLabel, type Answer, type Invite } from '@/lib/setkani';
 import { isMailConfigured, mailSetupSummary } from '@/lib/mail';
@@ -117,7 +118,6 @@ function Row({ i }: { i: Invite }) {
 
 export default async function SetkaniAdmin({ searchParams }: { searchParams: Search }) {
   const user = await requireSetkaniAdmin();
-  const fullAdmin = isAdminEmail(user.email);
   const mail = mailSetupSummary();
   const { ok, err } = await searchParams;
   const ready = await setkaniReady();
@@ -138,16 +138,21 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
   return (
     <section className="section">
       <div className="container" style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-        <div>
-          <h1 className="section-title" style={{ marginBottom: 12 }}>{SETKANI.title}</h1>
-          <p className="muted" style={{ maxWidth: '62em' }}>
-            {dayLabel()}, {timeLabel()}, {SETKANI.place}, {SETKANI.address}. Hosté dostanou pozvánku s osobním odkazem na skrytou stránku
-            /setkani, kde jedním klepnutím odpoví. Pár dní před akcí pošleš připomínku těm, kdo řekli ano, a ti potvrdí ještě jednou na
-            /setkani/pripominka. Platí vždy poslední odpověď.{' '}
-            {fullAdmin && <><Link href="/admin">Zpět do administrace</Link> |{' '}</>}
-            <Link href="/admin/photowalk">Photo walk</Link> | <a href="/api/admin/export?typ=setkani">Export hostů (CSV)</a>
-          </p>
-        </div>
+        <PageHead
+          title={SETKANI.title}
+          activity="setkani"
+          meta={<span>{dayLabel()}, {timeLabel()}, {SETKANI.place}, {SETKANI.address}</span>}
+          links={
+            <>
+              <a className="btn btn-ghost btn-small" href="/setkani?t=ukazka" target="_blank" rel="noopener noreferrer">Ukázka pozvánky ↗</a>
+              <a className="btn btn-ghost btn-small" href="/setkani/pripominka?t=ukazka" target="_blank" rel="noopener noreferrer">Ukázka připomínky ↗</a>
+              <a className="btn btn-ghost btn-small" href="/api/admin/export?typ=setkani">Export hostů (CSV)</a>
+            </>
+          }
+        >
+          Hosté dostanou pozvánku s osobním odkazem na skrytou stránku, kde jedním klepnutím odpoví. Pár dní před akcí pošleš
+          připomínku těm, kdo řekli ano, a ti potvrdí ještě jednou. Platí vždy poslední odpověď.
+        </PageHead>
 
         {ok && <p className="alert alert-ok">{ok}</p>}
         {err && <p className="alert alert-err">{err}</p>}

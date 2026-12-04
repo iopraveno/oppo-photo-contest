@@ -45,6 +45,14 @@ export async function requirePhotowalkAdmin(): Promise<SessionUser> {
   return user;
 }
 
+/** The admin overview: anyone who runs at least one of the activities. */
+export async function requireAnyAdmin(): Promise<SessionUser> {
+  const user = await getUser();
+  if (!user) redirect(`/prihlaseni?next=${encodeURIComponent('/admin')}`);
+  if (!isAdminEmail(user.email) && !isPhotowalkAdminEmail(user.email) && !isSurveyAdminEmail(user.email)) redirect('/bez-pristupu');
+  return user;
+}
+
 /** The closed preview (/admin/setkani) is run by the same people as the photo walk. */
 export async function requireSetkaniAdmin(): Promise<SessionUser> {
   const user = await getUser();

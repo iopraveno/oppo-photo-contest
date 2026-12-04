@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { getUser, isAdminEmail, isPhotowalkAdminEmail } from '@/lib/auth';
+import { getUser, isAdminEmail, isPhotowalkAdminEmail, isSurveyAdminEmail } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Bez přístupu', robots: { index: false, follow: false } };
@@ -8,8 +8,8 @@ export const metadata: Metadata = { title: 'Bez přístupu', robots: { index: fa
 export default async function NoAccessPage() {
   const user = await getUser();
   if (!user) redirect('/prihlaseni?next=/admin');
-  if (isAdminEmail(user.email)) redirect('/admin');
-  if (isPhotowalkAdminEmail(user.email)) redirect('/admin/photowalk');
+  // Anyone who runs at least one activity lands on the overview, which shows only what they may open.
+  if (isAdminEmail(user.email) || isPhotowalkAdminEmail(user.email) || isSurveyAdminEmail(user.email)) redirect('/admin');
 
   return (
     <section className="section">

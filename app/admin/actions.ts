@@ -7,7 +7,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { isValidHandle, normalizeHandle, parseInstagramUrl } from '@/lib/instagram';
 import { CONTEST } from '@/lib/config';
 
-function back(params: Record<string, string>, path = '/admin'): never {
+function back(params: Record<string, string>, path = '/admin/soutez'): never {
   redirect(`${path}?${new URLSearchParams(params).toString()}`);
 }
 

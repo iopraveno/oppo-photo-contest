@@ -1,115 +1,182 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { requireAdmin } from '@/lib/auth';
-import { createAdminClient } from '@/lib/supabase/admin';
-import { getStats, type Entry } from '@/lib/data';
-import { CONTEST } from '@/lib/config';
-import { addEntry, deleteEntry, setHidden } from './actions';
+import type { ReactNode } from 'react';
+import { requireAnyAdmin } from '@/lib/auth';
+import { allowedKeys, activities, type Activity } from '@/lib/admin-activities';
+import { CONTEST, PHOTOWALK, SETKANI } from '@/lib/config';
+import { longDate } from '@/lib/contest';
+import { getStats } from '@/lib/data';
+import { getSeatCounts, listSignups } from '@/lib/photowalk';
+import { finalAnswer, listInvites, setkaniReady, dayLabel, timeLabel } from '@/lib/setkani';
+import { SURVEY_VERSIONS, adminHref, listResponses } from '@/lib/survey-data';
+import PageHead from '@/components/admin/PageHead';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Administrace', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'Administrace: přehled akcí', robots: { index: false, follow: false } };
 
-type Search = Promise<{ ok?: string; err?: string }>;
+type Num = { value: number | string; label: string };
 
-const timeFmt = new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Prague' });
+function Card({ a, meta, nums, note, actions }: { a: Activity; meta: ReactNode; nums: Num[]; note?: ReactNode; actions: ReactNode }) {
+  return (
+    <article className="adm-card">
+      <div>
+        <h2>{a.title}</h2>
+        <div className="adm-head-meta" style={{ marginTop: 6 }}>
+          <span className={`adm-status adm-status-${a.status.tone}`}>{a.status.label}</span>
+          {meta}
+        </div>
+      </div>
+      <dl className="adm-card-nums">
+        {nums.map((n) => (
+          <div key={n.label}><dt>{n.value}</dt><dd>{n.label}</dd></div>
+        ))}
+      </dl>
+      {note && <p className="adm-card-note">{note}</p>}
+      <div className="adm-card-actions">{actions}</div>
+    </article>
+  );
+}
 
-export default async function AdminPage({ searchParams }: { searchParams: Search }) {
-  const user = await requireAdmin();
-  const { ok, err } = await searchParams;
-  const supabase = createAdminClient();
-  const [{ data }, stats] = await Promise.all([
-    supabase.from('entry_scores').select('*').order('created_at', { ascending: false }),
-    getStats(),
-  ]);
-  const entries = (data ?? []) as Entry[];
-  const perAuthor = new Map<string, number>();
-  entries.forEach((e) => perAuthor.set(e.author_handle, (perAuthor.get(e.author_handle) ?? 0) + 1));
+async function SetkaniCard({ a }: { a: Activity }) {
+  const ready = await setkaniReady();
+  const all = ready ? await listInvites() : [];
+  const coming = all.filter((i) => finalAnswer(i) === 'yes');
+  const days = Math.ceil((new Date(SETKANI.start).getTime() - Date.now()) / 86_400_000);
+  return (
+    <Card
+      a={a}
+      meta={<span>{dayLabel()}, {timeLabel()}</span>}
+      nums={[
+        { value: all.length, label: 'hostů v seznamu' },
+        { value: coming.length, label: 'přijde' },
+        { value: `${coming.filter((i) => i.reconfirm === 'yes').length}/${coming.length}`, label: 'potvrdilo i připomínku' },
+      ]}
+      note={
+        !ready
+          ? 'Nejdřív je potřeba v Supabase spustit supabase/setkani.sql.'
+          : days > 0
+            ? `Do akce zbývá ${days} ${days === 1 ? 'den' : days <= 4 ? 'dny' : 'dní'}. ${all.some((i) => !i.invite_sent_at) ? 'Někteří hosté ještě nemají pozvánku.' : ''}`
+            : undefined
+      }
+      actions={
+        <>
+          <Link className="btn btn-black btn-small" href="/admin/setkani">Otevřít</Link>
+          <a className="btn btn-ghost btn-small" href="/api/admin/export?typ=setkani">Export (CSV)</a>
+        </>
+      }
+    />
+  );
+}
+
+async function SurveysCard({ a }: { a: Activity }) {
+  const counts = await Promise.all(
+    SURVEY_VERSIONS.map(async (v) => {
+      const rows = await listResponses(v.def.slug);
+      return { v, total: rows?.length ?? 0, meet: rows?.filter((r) => r.wants_meeting === true).length ?? 0, missing: rows === null };
+    }),
+  );
+  const total = counts.reduce((sum, c) => sum + c.total, 0);
+  const meet = counts.reduce((sum, c) => sum + c.meet, 0);
+  return (
+    <Card
+      a={a}
+      meta={<span>{SURVEY_VERSIONS.length} verze</span>}
+      nums={[
+        { value: total, label: 'odpovědí celkem' },
+        { value: meet, label: 'chce na setkání' },
+        { value: counts.filter((c) => c.total > 0).length, label: 'verzí s odpověďmi' },
+      ]}
+      note={counts.map((c) => `${c.v.def.name}: ${c.missing ? 'tabulka chybí' : c.total}`).join(' | ')}
+      actions={counts.map((c) => (
+        <Link key={c.v.key} className={`btn btn-small ${c.v.key === '' ? 'btn-black' : 'btn-ghost'}`} href={adminHref(c.v.key)}>{c.v.def.name}</Link>
+      ))}
+    />
+  );
+}
+
+async function PhotowalkCard({ a }: { a: Activity }) {
+  const [seats, signups] = await Promise.all([getSeatCounts(), listSignups()]);
+  const came = signups.filter((s) => s.status === 'confirmed' && s.attendance === 'yes').length;
+  return (
+    <Card
+      a={a}
+      meta={<span>{longDate(PHOTOWALK.start)}, {PHOTOWALK.place}</span>}
+      nums={[
+        { value: signups.length, label: 'přihlášek' },
+        { value: `${seats.confirmed}/${PHOTOWALK.capacity}`, label: 'potvrzených míst' },
+        { value: came, label: 'potvrdilo účast' },
+      ]}
+      actions={
+        <>
+          <Link className="btn btn-black btn-small" href="/admin/photowalk">Otevřít</Link>
+          <a className="btn btn-ghost btn-small" href="/api/admin/export?typ=photowalk">Export (CSV)</a>
+        </>
+      }
+    />
+  );
+}
+
+async function ContestCard({ a }: { a: Activity }) {
+  const stats = await getStats();
+  return (
+    <Card
+      a={a}
+      meta={<span>{longDate(CONTEST.start)} až {longDate(CONTEST.votingEnd)}</span>}
+      nums={[
+        { value: stats.photos, label: 'fotek' },
+        { value: stats.entrants, label: 'autorů' },
+        { value: stats.votes, label: 'hlasů' },
+      ]}
+      note={a.status.tone === 'done' ? `Vítězové vyhlášeni ${longDate(CONTEST.winnersDate)} na Instagramu.` : undefined}
+      actions={
+        <>
+          <Link className="btn btn-black btn-small" href="/admin/soutez">Fotky</Link>
+          <Link className="btn btn-ghost btn-small" href="/admin/hlasy">Kontrola hlasů</Link>
+          <a className="btn btn-ghost btn-small" href="/api/admin/export?typ=fotky">Export (CSV)</a>
+        </>
+      }
+    />
+  );
+}
+
+const CARDS = { setkani: SetkaniCard, dotazniky: SurveysCard, photowalk: PhotowalkCard, soutez: ContestCard } as const;
+
+export default async function AdminOverview() {
+  const user = await requireAnyAdmin();
+  const allowed = allowedKeys(user.email);
+  const list = activities().filter((a) => allowed.has(a.key));
+  const order: Record<string, number> = { live: 0, soon: 1, done: 2 };
+  const running = list.filter((a) => a.status.tone !== 'done').sort((x, y) => order[x.status.tone] - order[y.status.tone]);
+  const finished = list.filter((a) => a.status.tone === 'done');
 
   return (
     <section className="section">
-      <div className="container" style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
-        <div>
-          <p className="eyebrow">Administrace | {user.email}</p>
-          <h1 className="section-title">Správa soutěže</h1>
-          <p className="muted">
-            Jednou až dvakrát denně projdi na Instagramu {CONTEST.hashtag} a označení @{CONTEST.instagramHandle} a nové příspěvky
-            přidej sem. <Link href="/admin/hlasy">Kontrola hlasů</Link> | <Link href="/admin/photowalk">Photo walk: přihlášky</Link> | <Link href="/admin/setkani">Ukázka novinek: hosté</Link> | <Link href="/admin/dotaznik">Dotazník: odpovědi</Link> | <a href="/api/admin/export?typ=fotky">Export fotek (CSV)</a> |{' '}
-            <a href="/api/admin/export?typ=hlasy">Export hlasů (CSV)</a>
-          </p>
-        </div>
+      <div className="container" style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
+        <PageHead title="Přehled akcí">Všechno, co jsme přes tenhle web rozjeli, na jednom místě. Akci otevřeš v menu nebo tlačítkem na kartě.</PageHead>
 
-        {ok && <p className="alert alert-ok">{ok}</p>}
-        {err && <p className="alert alert-err">{err}</p>}
-
-        <div className="stats">
-          <div className="stat"><div className="stat-num">{stats.entrants}</div><div className="muted">soutěžících (milník)</div></div>
-          <div className="stat"><div className="stat-num">{stats.photos}</div><div className="muted">fotek v galerii</div></div>
-          <div className="stat"><div className="stat-num">{stats.votes}</div><div className="muted">hlasů</div></div>
-        </div>
-
-        <div className="card">
-          <h2 style={{ fontSize: 24, marginBottom: 16 }}>Přidat příspěvek</h2>
-          <form action={addEntry} className="form" style={{ maxWidth: 560 }}>
-            <div className="field">
-              <label htmlFor="url">Odkaz na příspěvek</label>
-              <input id="url" name="url" className="input" placeholder="https://www.instagram.com/p/…" required />
+        {running.length > 0 && (
+          <div style={{ display: 'grid', gap: 14 }}>
+            <h2 style={{ fontSize: 18, margin: 0 }}>Běží a chystá se</h2>
+            <div className="adm-cards">
+              {running.map((a) => {
+                const C = CARDS[a.key];
+                return <C key={a.key} a={a} />;
+              })}
             </div>
-            <div className="field">
-              <label htmlFor="handle">Instagram autora (bez @)</label>
-              <input id="handle" name="handle" className="input" placeholder="jana.foti" required />
-            </div>
-            <label className="checkbox"><input type="checkbox" name="oppo" /> V popisku je {CONTEST.oppoHashtag}</label>
-            <label className="checkbox"><input type="checkbox" name="force" /> Přidat i přes limit (víc než 1 fotka týdně nebo víc než {CONTEST.maxEntriesPerPerson})</label>
-            <button type="submit" className="btn btn-primary">Schválit a přidat do galerie</button>
-          </form>
-          <p className="small muted" style={{ marginTop: 12 }}>
-            Před přidáním zkontroluj: fotka sedí do tématu, účet je veřejný a sleduje nás, příspěvek je jedna fotka a v popisku je {CONTEST.hashtag}.
-          </p>
-        </div>
+          </div>
+        )}
 
-        <div className="card" style={{ overflowX: 'auto' }}>
-          <h2 style={{ fontSize: 24, marginBottom: 16 }}>Fotky ({entries.length})</h2>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Autor</th>
-                <th>Příspěvek</th>
-                <th>Hlasy</th>
-                <th>Přidáno</th>
-                <th>Akce</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((e) => (
-                <tr key={e.id} className={e.hidden ? 'is-hidden' : undefined}>
-                  <td>
-                    <a href={`https://www.instagram.com/${e.author_handle}/`} target="_blank" rel="noopener noreferrer">@{e.author_handle}</a>
-                    {e.shot_on_oppo && <span className="badge">OPPO</span>}
-                    {(perAuthor.get(e.author_handle) ?? 0) > CONTEST.maxEntriesPerPerson && <span className="badge">nad limit</span>}
-                    {e.hidden && <span className="badge">skryto</span>}
-                  </td>
-                  <td><a href={e.permalink} target="_blank" rel="noopener noreferrer">{e.shortcode}</a></td>
-                  <td><Link href={`/admin/hlasy?fotka=${e.id}`}>{e.votes}</Link></td>
-                  <td>{timeFmt.format(new Date(e.created_at))}</td>
-                  <td>
-                    <div className="row-actions">
-                      <form action={setHidden}>
-                        <input type="hidden" name="id" value={e.id} />
-                        <input type="hidden" name="hidden" value={e.hidden ? 'false' : 'true'} />
-                        <button className="btn btn-ghost btn-small" type="submit">{e.hidden ? 'Zobrazit' : 'Skrýt'}</button>
-                      </form>
-                      <form action={deleteEntry} className="row-actions">
-                        <input type="hidden" name="id" value={e.id} />
-                        <input name="confirm" className="input" placeholder="ano" style={{ width: 64, minHeight: 38 }} aria-label="Potvrzení smazání" />
-                        <button className="btn btn-dark btn-small" type="submit">Smazat</button>
-                      </form>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {finished.length > 0 && (
+          <div style={{ display: 'grid', gap: 14 }}>
+            <h2 style={{ fontSize: 18, margin: 0 }}>Proběhlo</h2>
+            <div className="adm-cards">
+              {finished.map((a) => {
+                const C = CARDS[a.key];
+                return <C key={a.key} a={a} />;
+              })}
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );
