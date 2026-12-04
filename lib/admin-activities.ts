@@ -3,6 +3,8 @@ import { CONTEST, PHOTOWALK, SETKANI } from './config';
 import { getPhase } from './contest';
 import { SURVEY_VERSIONS, adminHref } from './survey-data';
 import { isAdminEmail, isPhotowalkAdminEmail, isSurveyAdminEmail } from './auth';
+import { adminDates, translator, type Lang } from './admin-lang';
+import { surveyName } from './survey-en';
 
 // Everything we have run (or are running) from this site, in one place: the admin menu and the overview read from here.
 
@@ -21,40 +23,37 @@ export type NavLink = {
 export type Activity = {
   key: ActivityKey;
   title: string;
-  /** Short date for the menu, e.g. "20. 12." */
+  /** Short date for the menu, e.g. "20. 12." or "20 Dec" */
   when: string;
   status: { label: string; tone: Tone };
   links: NavLink[];
 };
 
-const prague = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('cs-CZ', { timeZone: 'Europe/Prague', ...opts });
-const dm = (iso: string) => prague({ day: 'numeric', month: 'numeric' }).format(new Date(iso)).replace(/\s/g, ' ');
-
-function byDates(start: string, end: string, now: Date, before = 'Připravuje se'): Activity['status'] {
-  if (now < new Date(start)) return { label: before, tone: 'soon' };
-  if (now < new Date(end)) return { label: 'Probíhá', tone: 'live' };
-  return { label: 'Proběhlo', tone: 'done' };
-}
-
-export function activities(now = new Date()): Activity[] {
+export function activities(now = new Date(), lang: Lang = 'cs'): Activity[] {
+  const t = translator(lang);
+  const { dm } = adminDates(lang);
   const phase = getPhase(now);
+  const soon = { label: t('Připravuje se', 'Coming up'), tone: 'soon' } as const;
+  const live = { label: t('Probíhá', 'Running'), tone: 'live' } as const;
+  const byDates = (start: string, end: string): Activity['status'] =>
+    now < new Date(start) ? soon : now < new Date(end) ? live : { label: t('Proběhlo', 'Done'), tone: 'done' };
   return [
     {
       key: 'setkani',
-      title: 'Ukázka novinek',
+      title: t('Ukázka novinek', 'Product preview'),
       when: dm(SETKANI.start),
-      status: byDates(SETKANI.start, SETKANI.end, now),
+      status: byDates(SETKANI.start, SETKANI.end),
       links: [
-        { href: '/admin/setkani', label: 'Hosté a odpovědi', path: '/admin/setkani' },
-        { href: '/setkani?t=ukazka', label: 'Ukázka stránky', path: '/setkani', external: true },
+        { href: '/admin/setkani', label: t('Hosté a odpovědi', 'Guests and answers'), path: '/admin/setkani' },
+        { href: '/setkani?t=ukazka', label: t('Ukázka stránky', 'Sample page'), path: '/setkani', external: true },
       ],
     },
     {
       key: 'dotazniky',
-      title: 'Dotazníky a ankety',
-      when: 'průběžně',
-      status: { label: 'Sbírá odpovědi', tone: 'live' },
-      links: SURVEY_VERSIONS.map((v) => ({ href: adminHref(v.key), label: v.def.name, path: '/admin/dotaznik', verze: v.key })),
+      title: t('Dotazníky a ankety', 'Surveys and polls'),
+      when: t('průběžně', 'ongoing'),
+      status: { label: t('Sbírá odpovědi', 'Collecting answers'), tone: 'live' },
+      links: SURVEY_VERSIONS.map((v) => ({ href: adminHref(v.key), label: surveyName(v.def, lang), path: '/admin/dotaznik', verze: v.key })),
     },
     {
       key: 'photowalk',
@@ -62,19 +61,19 @@ export function activities(now = new Date()): Activity[] {
       when: dm(PHOTOWALK.start),
       status:
         now < new Date(PHOTOWALK.signupEnd)
-          ? { label: 'Přihlášky otevřené', tone: 'live' }
-          : byDates(PHOTOWALK.start, PHOTOWALK.end, now),
-      links: [{ href: '/admin/photowalk', label: 'Přihlášky a účast', path: '/admin/photowalk' }],
+          ? { label: t('Přihlášky otevřené', 'Sign-ups open'), tone: 'live' }
+          : byDates(PHOTOWALK.start, PHOTOWALK.end),
+      links: [{ href: '/admin/photowalk', label: t('Přihlášky a účast', 'Sign-ups and attendance'), path: '/admin/photowalk' }],
     },
     {
       key: 'soutez',
-      title: 'Lovci světla',
+      title: t('Lovci světla', 'Photo contest'),
       when: `${dm(CONTEST.start)}-${dm(CONTEST.votingEnd)}`,
       status:
-        phase === 'ended' ? { label: 'Skončilo', tone: 'done' } : phase === 'before' ? { label: 'Připravuje se', tone: 'soon' } : { label: 'Probíhá', tone: 'live' },
+        phase === 'ended' ? { label: t('Skončilo', 'Ended'), tone: 'done' } : phase === 'before' ? soon : live,
       links: [
-        { href: '/admin/soutez', label: 'Fotky', path: '/admin/soutez' },
-        { href: '/admin/hlasy', label: 'Kontrola hlasů', path: '/admin/hlasy' },
+        { href: '/admin/soutez', label: t('Fotky', 'Photos'), path: '/admin/soutez' },
+        { href: '/admin/hlasy', label: t('Kontrola hlasů', 'Vote check'), path: '/admin/hlasy' },
       ],
     },
   ];
@@ -92,7 +91,7 @@ export function allowedKeys(email: string | null | undefined): Set<ActivityKey> 
   return keys;
 }
 
-export const visibleActivities = (email: string | null | undefined, now = new Date()) => {
+export const visibleActivities = (email: string | null | undefined, lang: Lang = 'cs', now = new Date()) => {
   const allowed = allowedKeys(email);
-  return activities(now).filter((a) => allowed.has(a.key));
+  return activities(now, lang).filter((a) => allowed.has(a.key));
 };

@@ -28,6 +28,8 @@ Web fotosoutěže pro Instagram. Soutěžící dají fotku na Instagram s **#OPP
 | `/setkani/pripominka` | Druhé potvrzení účasti z připomínky |
 | `/admin/setkani` | Hosté ukázky novinek: seznam, rozeslání pozvánek a připomínek, odpovědi, export CSV |
 
+Administrace má vlevo nahoře přepínač **CZ | EN**. Volba se drží v cookie `admin_lang` (rok) a v angličtině je celé rozhraní, hlášky po akcích, otázky a možnosti v grafech dotazníků i export CSV. Volné odpovědi respondentů a e-maily hostům zůstávají česky, veřejné stránky se nemění. Anglické názvy otázek jsou v `lib/survey-en.ts` (klíčem je český text, chybějící překlad se ukáže česky).
+
 ## Spuštění krok za krokem
 
 ### 1. Supabase (databáze a přihlášení)

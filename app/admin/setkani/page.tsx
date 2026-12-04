@@ -3,7 +3,10 @@ import Link from 'next/link';
 import { requireSetkaniAdmin } from '@/lib/auth';
 import PageHead from '@/components/admin/PageHead';
 import { SETKANI } from '@/lib/config';
-import { atStart, dayLabel, finalAnswer, listInvites, setkaniReady, timeLabel, type Answer, type Invite } from '@/lib/setkani';
+import { atStart, finalAnswer, listInvites, SAMPLE_TOKEN, setkaniReady, type Answer, type Invite } from '@/lib/setkani';
+import { reminderEmail } from '@/lib/setkani-email';
+import { adminLang } from '@/lib/admin-lang-server';
+import type { AdminDates, T } from '@/lib/admin-lang';
 import { isMailConfigured, mailSetupSummary } from '@/lib/mail';
 import {
   addGuests,
@@ -21,14 +24,15 @@ import {
 export const dynamic = 'force-dynamic';
 // Sending to everyone goes one e-mail at a time over SMTP.
 export const maxDuration = 60;
-export const metadata: Metadata = { title: 'Ukázka novinek: hosté', robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await adminLang();
+  return { title: t('Ukázka novinek: hosté', 'Product preview: guests'), robots: { index: false, follow: false } };
+}
 
 type Search = Promise<{ ok?: string; err?: string }>;
 
-const timeFmt = new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Prague' });
-const t = (iso: string | null | undefined) => (iso ? timeFmt.format(new Date(iso)) : '');
-
-const SOURCE: Record<string, string> = { rucne: 'ručně', photowalk: 'photo walk', dotaznik: 'dotazník' };
+type L = { t: T; d: AdminDates };
+const source = (s: string, t: T) => ({ rucne: t('ručně', 'manual'), photowalk: 'photo walk', dotaznik: t('dotazník', 'survey') })[s] ?? s;
 
 const MIGRATION = `create extension if not exists pgcrypto;
 create table if not exists public.setkani_invites (
@@ -52,63 +56,70 @@ create index if not exists setkani_invites_event_idx on public.setkani_invites (
 alter table public.setkani_invites enable row level security;
 revoke all on public.setkani_invites from anon, authenticated;`;
 
-function AnswerBadge({ value, at, empty }: { value: Answer | null; at: string | null; empty: string }) {
+function AnswerBadge({ value, at, empty, t, d }: { value: Answer | null; at: string | null; empty: string } & L) {
   if (!value) return <span className="att att-none">{empty}</span>;
   return (
     <span className="small">
-      <span className={`att ${value === 'yes' ? 'att-yes' : 'att-no'}`}>{value === 'yes' ? 'Přijde' : 'Nepřijde'}</span>
+      <span className={`att ${value === 'yes' ? 'att-yes' : 'att-no'}`}>{value === 'yes' ? t('Přijde', 'Coming') : t('Nepřijde', 'Not coming')}</span>
       <br />
-      <span className="muted">{t(at)}</span>
+      <span className="muted">{d.stamp(at)}</span>
     </span>
   );
 }
 
-function Row({ i }: { i: Invite }) {
+function Row({ i, t, d }: { i: Invite } & L) {
   const final = finalAnswer(i);
+  const noAnswer = t('Bez odpovědi', 'No answer');
   return (
     <tr className={final === 'no' ? 'is-hidden' : undefined}>
       <td>
-        <strong>{i.name || <span className="muted">bez jména</span>}</strong>
+        <strong>{i.name || <span className="muted">{t('bez jména', 'no name')}</span>}</strong>
         <div className="small"><a href={`mailto:${i.email}`}>{i.email}</a></div>
-        <span className="badge" style={{ marginLeft: 0 }}>{SOURCE[i.source] ?? i.source}</span>
+        <span className="badge" style={{ marginLeft: 0 }}>{source(i.source, t)}</span>
       </td>
-      <td className="small" style={{ whiteSpace: 'nowrap' }}>{i.invite_sent_at ? t(i.invite_sent_at) : <strong>neodešla</strong>}</td>
-      <td><AnswerBadge value={i.rsvp} at={i.rsvp_at} empty={i.invite_sent_at ? 'Bez odpovědi' : '-'} /></td>
-      <td className="small" style={{ whiteSpace: 'nowrap' }}>{i.reminder_sent_at ? t(i.reminder_sent_at) : <span className="muted">-</span>}</td>
-      <td><AnswerBadge value={i.reconfirm} at={i.reconfirm_at} empty={i.reminder_sent_at ? 'Bez odpovědi' : '-'} /></td>
+      <td className="small" style={{ whiteSpace: 'nowrap' }}>{i.invite_sent_at ? d.stamp(i.invite_sent_at) : <strong>{t('neodešla', 'not sent')}</strong>}</td>
+      <td><AnswerBadge value={i.rsvp} at={i.rsvp_at} empty={i.invite_sent_at ? noAnswer : '-'} t={t} d={d} /></td>
+      <td className="small" style={{ whiteSpace: 'nowrap' }}>{i.reminder_sent_at ? d.stamp(i.reminder_sent_at) : <span className="muted">-</span>}</td>
+      <td><AnswerBadge value={i.reconfirm} at={i.reconfirm_at} empty={i.reminder_sent_at ? noAnswer : '-'} t={t} d={d} /></td>
       <td>
-        {final === 'yes' ? <span className="att att-yes">Přijde</span> : final === 'no' ? <span className="att att-no">Nepřijde</span> : <span className="att att-none">?</span>}
+        {final === 'yes' ? (
+          <span className="att att-yes">{t('Přijde', 'Coming')}</span>
+        ) : final === 'no' ? (
+          <span className="att att-no">{t('Nepřijde', 'Not coming')}</span>
+        ) : (
+          <span className="att att-none">?</span>
+        )}
       </td>
       <td>
         <div className="row-actions">
           <form action={sendInvite}>
             <input type="hidden" name="id" value={i.id} />
-            <button className="btn btn-ghost btn-small" type="submit">{i.invite_sent_at ? 'Pozvánku znovu' : 'Poslat pozvánku'}</button>
+            <button className="btn btn-ghost btn-small" type="submit">{i.invite_sent_at ? t('Pozvánku znovu', 'Invite again') : t('Poslat pozvánku', 'Send invitation')}</button>
           </form>
           {final === 'yes' && !i.reconfirm && (
             <form action={sendReminder}>
               <input type="hidden" name="id" value={i.id} />
-              <button className="btn btn-ghost btn-small" type="submit">{i.reminder_sent_at ? 'Připomenout znovu' : 'Poslat připomínku'}</button>
+              <button className="btn btn-ghost btn-small" type="submit">{i.reminder_sent_at ? t('Připomenout znovu', 'Remind again') : t('Poslat připomínku', 'Send reminder')}</button>
             </form>
           )}
           {final !== 'yes' && (
             <form action={markAnswer}>
               <input type="hidden" name="id" value={i.id} />
               <input type="hidden" name="answer" value="yes" />
-              <button className="btn btn-ghost btn-small" type="submit" title="Když se ozval(a) telefonem nebo osobně">Označit: přijde</button>
+              <button className="btn btn-ghost btn-small" type="submit" title={t('Když se ozval(a) telefonem nebo osobně', 'When they answered by phone or in person')}>{t('Označit: přijde', 'Mark: coming')}</button>
             </form>
           )}
           {final !== 'no' && (
             <form action={markAnswer}>
               <input type="hidden" name="id" value={i.id} />
               <input type="hidden" name="answer" value="no" />
-              <button className="btn btn-ghost btn-small" type="submit" title="Když se omluvil(a) telefonem nebo osobně">Označit: nepřijde</button>
+              <button className="btn btn-ghost btn-small" type="submit" title={t('Když se omluvil(a) telefonem nebo osobně', 'When they cancelled by phone or in person')}>{t('Označit: nepřijde', 'Mark: not coming')}</button>
             </form>
           )}
           <form action={deleteInvite} className="row-actions">
             <input type="hidden" name="id" value={i.id} />
-            <input name="confirm" className="input" placeholder="ano" style={{ width: 56, minHeight: 38 }} aria-label="Potvrzení smazání" />
-            <button className="btn btn-ghost btn-small" type="submit">Smazat</button>
+            <input name="confirm" className="input" placeholder={t('ano', 'yes')} style={{ width: 56, minHeight: 38 }} aria-label={t('Potvrzení smazání', 'Confirm delete')} />
+            <button className="btn btn-ghost btn-small" type="submit">{t('Smazat', 'Delete')}</button>
           </form>
         </div>
       </td>
@@ -120,6 +131,7 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
   const user = await requireSetkaniAdmin();
   const mail = mailSetupSummary();
   const { ok, err } = await searchParams;
+  const { t, d } = await adminLang();
   const ready = await setkaniReady();
   const all = ready ? await listInvites() : [];
 
@@ -134,169 +146,197 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
   const cancelledAfterReminder = all.filter((i) => i.reconfirm === 'no' && finalAnswer(i) === 'no').length;
   const notifyTeam = Boolean((process.env.SETKANI_NOTIFY_EMAILS || process.env.PHOTOWALK_NOTIFY_EMAILS || '').trim());
   const started = new Date() >= new Date(SETKANI.start);
+  // The e-mails stay Czech; the admin quotes their real subject.
+  const reminderSubject = reminderEmail(SAMPLE_TOKEN).subject;
 
   return (
     <section className="section">
       <div className="container" style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
         <PageHead
-          title={SETKANI.title}
+          title={t(SETKANI.title, 'Private preview of OPPO new products')}
           activity="setkani"
-          meta={<span>{dayLabel()}, {timeLabel()}, {SETKANI.place}, {SETKANI.address}</span>}
+          meta={<span>{d.day(SETKANI.start)}, {d.range(SETKANI.start, SETKANI.end)}, {SETKANI.place}, {SETKANI.address}</span>}
           links={
             <>
-              <a className="btn btn-ghost btn-small" href="/setkani?t=ukazka" target="_blank" rel="noopener noreferrer">Ukázka pozvánky ↗</a>
-              <a className="btn btn-ghost btn-small" href="/setkani/pripominka?t=ukazka" target="_blank" rel="noopener noreferrer">Ukázka připomínky ↗</a>
-              <a className="btn btn-ghost btn-small" href="/api/admin/export?typ=setkani">Export hostů (CSV)</a>
+              <a className="btn btn-ghost btn-small" href="/setkani?t=ukazka" target="_blank" rel="noopener noreferrer">{t('Ukázka pozvánky', 'Sample invitation page')} ↗</a>
+              <a className="btn btn-ghost btn-small" href="/setkani/pripominka?t=ukazka" target="_blank" rel="noopener noreferrer">{t('Ukázka připomínky', 'Sample reminder page')} ↗</a>
+              <a className="btn btn-ghost btn-small" href="/api/admin/export?typ=setkani">{t('Export hostů (CSV)', 'Export guests (CSV)')}</a>
             </>
           }
         >
-          Hosté dostanou pozvánku s osobním odkazem na skrytou stránku, kde jedním klepnutím odpoví. Pár dní před akcí pošleš
-          připomínku těm, kdo řekli ano, a ti potvrdí ještě jednou. Platí vždy poslední odpověď.
+          {t(
+            'Hosté dostanou pozvánku s osobním odkazem na skrytou stránku, kde jedním klepnutím odpoví. Pár dní před akcí pošleš připomínku těm, kdo řekli ano, a ti potvrdí ještě jednou. Platí vždy poslední odpověď.',
+            'Guests get an invitation with a personal link to a hidden page where they answer with one tap. A few days before the event you send a reminder to those who said yes, and they confirm once more. The latest answer always counts.',
+          )}
         </PageHead>
 
         {ok && <p className="alert alert-ok">{ok}</p>}
         {err && <p className="alert alert-err">{err}</p>}
         {!isMailConfigured() && (
-          <p className="alert alert-err">E-maily se zatím neposílají: na Vercelu chybí SMTP_HOST, SMTP_USER a SMTP_PASS (viz README, sekce Photo walk).</p>
+          <p className="alert alert-err">
+            {t(
+              'E-maily se zatím neposílají: na Vercelu chybí SMTP_HOST, SMTP_USER a SMTP_PASS (viz README, sekce Photo walk).',
+              'E-mails are not being sent yet: SMTP_HOST, SMTP_USER and SMTP_PASS are missing on Vercel (see the README, Photo walk section).',
+            )}
+          </p>
         )}
-        {started && <p className="alert alert-info">Akce už začala. Stránky z e-mailů teď hostům odpovědi neukládají.</p>}
+        {started && <p className="alert alert-info">{t('Akce už začala. Stránky z e-mailů teď hostům odpovědi neukládají.', 'The event has started. The pages from the e-mails no longer save answers.')}</p>}
 
         {!ready ? (
           <div className="alert alert-err">
-            Jednou je potřeba v Supabase (SQL Editor → New query) spustit tenhle kód. Je i v repu jako supabase/setkani.sql.
+            {t(
+              'Jednou je potřeba v Supabase (SQL Editor → New query) spustit tenhle kód. Je i v repu jako supabase/setkani.sql.',
+              'Run this once in Supabase (SQL Editor → New query). It is also in the repo as supabase/setkani.sql.',
+            )}
             <pre className="pw-sql">{MIGRATION}</pre>
           </div>
         ) : (
           <>
             <div className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center', justifyContent: 'space-between' }}>
               <p className="small" style={{ margin: 0 }}>
-                <strong>E-maily:</strong> {mail.host}:{mail.port} | odesílatel <code>{mail.from}</code> | heslo {mail.passLength ? 'nastavené' : <strong>chybí</strong>}
+                <strong>E-mail:</strong> {mail.host}:{mail.port} | {t('odesílatel', 'sender')} <code>{mail.from}</code> | {t('heslo', 'password')}{' '}
+                {mail.passLength ? t('nastavené', 'set') : <strong>{t('chybí', 'missing')}</strong>}
               </p>
               <p className="small muted" style={{ margin: 0 }}>
                 {notifyTeam
-                  ? 'Když si někdo odpověď rozmyslí, přijde upozornění na adresy ze SETKANI_NOTIFY_EMAILS (nebo PHOTOWALK_NOTIFY_EMAILS).'
-                  : 'Upozornění na změny odpovědí se neposílají (chybí SETKANI_NOTIFY_EMAILS). Sleduj tenhle přehled.'}
+                  ? t(
+                      'Když si někdo odpověď rozmyslí, přijde upozornění na adresy ze SETKANI_NOTIFY_EMAILS (nebo PHOTOWALK_NOTIFY_EMAILS).',
+                      'When someone changes their answer, a notice goes to the addresses in SETKANI_NOTIFY_EMAILS (or PHOTOWALK_NOTIFY_EMAILS).',
+                    )
+                  : t(
+                      'Upozornění na změny odpovědí se neposílají (chybí SETKANI_NOTIFY_EMAILS). Sleduj tenhle přehled.',
+                      'Notices about changed answers are not sent (SETKANI_NOTIFY_EMAILS is missing). Keep an eye on this page.',
+                    )}
               </p>
             </div>
 
             <div className="card">
               <div className="stats">
-                <div className="stat"><div className="stat-num">{all.length}</div><div className="muted">hostů v seznamu</div></div>
-                <div className="stat"><div className="stat-num">{invited.length}</div><div className="muted">pozvánka odešla</div></div>
-                <div className="stat"><div className="stat-num">{coming.length}</div><div className="muted">přijde</div></div>
-                <div className="stat"><div className="stat-num">{notComing}</div><div className="muted">nepřijde</div></div>
-                <div className="stat"><div className="stat-num">{noAnswer}</div><div className="muted">bez odpovědi</div></div>
-                <div className="stat"><div className="stat-num">{reconfirmed} / {coming.length}</div><div className="muted">potvrdilo i připomínku</div></div>
+                <div className="stat"><div className="stat-num">{all.length}</div><div className="muted">{t('hostů v seznamu', 'guests on the list')}</div></div>
+                <div className="stat"><div className="stat-num">{invited.length}</div><div className="muted">{t('pozvánka odešla', 'invitation sent')}</div></div>
+                <div className="stat"><div className="stat-num">{coming.length}</div><div className="muted">{t('přijde', 'coming')}</div></div>
+                <div className="stat"><div className="stat-num">{notComing}</div><div className="muted">{t('nepřijde', 'not coming')}</div></div>
+                <div className="stat"><div className="stat-num">{noAnswer}</div><div className="muted">{t('bez odpovědi', 'no answer')}</div></div>
+                <div className="stat"><div className="stat-num">{reconfirmed} / {coming.length}</div><div className="muted">{t('potvrdilo i připomínku', 'confirmed the reminder too')}</div></div>
               </div>
               {coming.length > 0 && (
                 <p className="small muted" style={{ marginTop: 16 }}>
-                  E-maily těch, kdo přijdou (pro hromadnou zprávu do skryté kopie): <code style={{ userSelect: 'all' }}>{coming.map((i) => i.email).join(', ')}</code>
+                  {t('E-maily těch, kdo přijdou (pro hromadnou zprávu do skryté kopie):', 'E-mails of those coming (for a group message in Bcc):')} <code style={{ userSelect: 'all' }}>{coming.map((i) => i.email).join(', ')}</code>
                 </p>
               )}
             </div>
 
             <div className="card">
-              <h2 style={{ fontSize: 22, marginBottom: 8 }}>1. Hosté</h2>
+              <h2 style={{ fontSize: 22, marginBottom: 8 }}>{t('1. Hosté', '1. Guests')}</h2>
               <p className="small muted" style={{ maxWidth: '62em', margin: 0 }}>
-                Každého hosta na samostatný řádek. Stačí e-mail, jméno je nepovinné a vidíš ho jen ty. Funguje „Jana Nováková
-                &lt;jana@seznam.cz&gt;“, „jana@seznam.cz, Jana Nováková“ i dva sloupce zkopírované z tabulky. Kdo už v seznamu je, ten se přeskočí.
+                {t(
+                  'Každého hosta na samostatný řádek. Stačí e-mail, jméno je nepovinné a vidíš ho jen ty. Funguje „Jana Nováková <jana@seznam.cz>“, „jana@seznam.cz, Jana Nováková“ i dva sloupce zkopírované z tabulky. Kdo už v seznamu je, ten se přeskočí.',
+                  'One guest per line. An e-mail is enough; the name is optional and only you see it. "Jana Nováková <jana@seznam.cz>", "jana@seznam.cz, Jana Nováková" and two columns copied from a spreadsheet all work. Anyone already on the list is skipped.',
+                )}
               </p>
               <form action={addGuests} style={{ marginTop: 14, display: 'grid', gap: 10 }}>
                 <textarea name="list" rows={6} className="input" placeholder={'Jana Nováková <jana@seznam.cz>\npetr@gmail.com, Petr Svoboda'} style={{ width: '100%', fontFamily: 'inherit' }} />
                 <div className="row-actions">
-                  <button className="btn btn-black btn-small" type="submit">Přidat do seznamu</button>
+                  <button className="btn btn-black btn-small" type="submit">{t('Přidat do seznamu', 'Add to the list')}</button>
                 </div>
               </form>
               <div className="row-actions" style={{ marginTop: 14 }}>
                 <form action={importGuests}>
                   <input type="hidden" name="from" value="photowalk" />
-                  <button className="btn btn-ghost btn-small" type="submit">Přidat účastníky photo walku</button>
+                  <button className="btn btn-ghost btn-small" type="submit">{t('Přidat účastníky photo walku', 'Add photo walk participants')}</button>
                 </form>
                 <form action={importGuests}>
                   <input type="hidden" name="from" value="dotaznik" />
-                  <button className="btn btn-ghost btn-small" type="submit">Přidat zájemce o setkání z dotazníků</button>
+                  <button className="btn btn-ghost btn-small" type="submit">{t('Přidat zájemce o setkání z dotazníků', 'Add survey respondents who want to meet')}</button>
                 </form>
               </div>
               <p className="small muted" style={{ margin: '8px 0 0' }}>
-                Z dotazníků se přidají jen ti, kdo u setkání odpověděli „Ano“ a nechali e-mail se souhlasem.
+                {t(
+                  'Z dotazníků se přidají jen ti, kdo u setkání odpověděli „Ano“ a nechali e-mail se souhlasem.',
+                  'From the surveys, only those who answered "Yes" to the meeting and left an e-mail with consent are added.',
+                )}
               </p>
             </div>
 
             <div className="card">
-              <h2 style={{ fontSize: 22, marginBottom: 8 }}>2. Pozvánka</h2>
+              <h2 style={{ fontSize: 22, marginBottom: 8 }}>{t('2. Pozvánka', '2. Invitation')}</h2>
               <p className="small muted" style={{ maxWidth: '62em', margin: 0 }}>
-                E-mail „Pozvánka: novinky OPPO, které ještě nikdo neviděl“ s tlačítky Ano, přijdu / Nemůžu. Novinky v něm nejsou
-                pojmenované, jen že jde o něco, co zatím nikdo neviděl. Každý host dostane svůj odkaz, takže pozvánku nikomu nepřeposílej.
+                {t(
+                  'E-mail „Pozvánka: novinky OPPO, které ještě nikdo neviděl“ s tlačítky Ano, přijdu / Nemůžu. Novinky v něm nejsou pojmenované, jen že jde o něco, co zatím nikdo neviděl. Každý host dostane svůj odkaz, takže pozvánku nikomu nepřeposílej.',
+                  'The e-mail "Pozvánka: novinky OPPO, které ještě nikdo neviděl" (Invitation: OPPO news nobody has seen yet) with the buttons Ano, přijdu / Nemůžu (Yes, I\'ll come / I can\'t). The products are not named, only that nobody has seen them yet. Each guest gets their own link, so do not forward the invitation.',
+                )}
               </p>
               <div className="row-actions" style={{ marginTop: 16 }}>
                 <form action={sendInvites}>
                   <input type="hidden" name="mode" value="nove" />
                   <button className="btn btn-black btn-small" type="submit" disabled={notInvited === 0}>
-                    Poslat pozvánku{notInvited ? ` (${notInvited})` : ''}
+                    {t('Poslat pozvánku', 'Send invitation')}{notInvited ? ` (${notInvited})` : ''}
                   </button>
                 </form>
                 <form action={sendInvites}>
                   <input type="hidden" name="mode" value="znovu" />
                   <button className="btn btn-ghost btn-small" type="submit" disabled={noAnswer === 0}>
-                    Znovu všem bez odpovědi{noAnswer ? ` (${noAnswer})` : ''}
+                    {t('Znovu všem bez odpovědi', 'Again to everyone without an answer')}{noAnswer ? ` (${noAnswer})` : ''}
                   </button>
                 </form>
                 <form action={sendInviteTest}>
-                  <button className="btn btn-ghost btn-small" type="submit">Ukázku na {user.email}</button>
+                  <button className="btn btn-ghost btn-small" type="submit">{t('Ukázku na', 'Sample to')} {user.email}</button>
                 </form>
-                <a className="btn btn-ghost btn-small" href="/setkani?t=ukazka" target="_blank" rel="noopener noreferrer">Ukázka stránky</a>
+                <a className="btn btn-ghost btn-small" href="/setkani?t=ukazka" target="_blank" rel="noopener noreferrer">{t('Ukázka stránky', 'Sample page')}</a>
               </div>
             </div>
 
             <div className="card">
-              <h2 style={{ fontSize: 22, marginBottom: 8 }}>3. Připomínka</h2>
+              <h2 style={{ fontSize: 22, marginBottom: 8 }}>{t('3. Připomínka', '3. Reminder')}</h2>
               <p className="small muted" style={{ maxWidth: '62em', margin: 0 }}>
-                Pár dní před akcí. Odejde jen těm, kdo řekli, že přijdou: „{dayLabel().replace(/^./, (c) => c.toUpperCase())}: platí, že přijdete?“ s
-                tlačítky Ano, přijdu / Nakonec nemůžu, adresou a telefonem {SETKANI.contactPhone}. Sraz {atStart()}.
+                {t(
+                  `Pár dní před akcí. Odejde jen těm, kdo řekli, že přijdou: „${reminderSubject}“ s tlačítky Ano, přijdu / Nakonec nemůžu, adresou a telefonem ${SETKANI.contactPhone}. Sraz ${atStart()}.`,
+                  `A few days before the event. It only goes to those who said they are coming: "${reminderSubject}" (Are you still coming?) with the buttons Ano, přijdu / Nakonec nemůžu (Yes, I'll come / I can't after all), the address and the phone number ${SETKANI.contactPhone}. Meeting at ${d.clock(SETKANI.start)}.`,
+                )}
               </p>
               <div className="stats" style={{ marginTop: 18 }}>
-                <div className="stat"><div className="stat-num">{reconfirmed}</div><div className="muted">potvrdilo znovu</div></div>
-                <div className="stat"><div className="stat-num">{remindedNoAnswer}</div><div className="muted">připomínka bez odpovědi</div></div>
-                <div className="stat"><div className="stat-num">{cancelledAfterReminder}</div><div className="muted">zrušilo po připomínce</div></div>
+                <div className="stat"><div className="stat-num">{reconfirmed}</div><div className="muted">{t('potvrdilo znovu', 'confirmed again')}</div></div>
+                <div className="stat"><div className="stat-num">{remindedNoAnswer}</div><div className="muted">{t('připomínka bez odpovědi', 'reminder, no answer')}</div></div>
+                <div className="stat"><div className="stat-num">{cancelledAfterReminder}</div><div className="muted">{t('zrušilo po připomínce', 'cancelled after the reminder')}</div></div>
               </div>
               <div className="row-actions" style={{ marginTop: 16 }}>
                 <form action={sendReminders}>
                   <input type="hidden" name="mode" value="nove" />
                   <button className="btn btn-black btn-small" type="submit" disabled={toRemind === 0}>
-                    Poslat připomínku{toRemind ? ` (${toRemind})` : ''}
+                    {t('Poslat připomínku', 'Send reminder')}{toRemind ? ` (${toRemind})` : ''}
                   </button>
                 </form>
                 <form action={sendReminders}>
                   <input type="hidden" name="mode" value="znovu" />
                   <button className="btn btn-ghost btn-small" type="submit" disabled={remindedNoAnswer === 0}>
-                    Znovu všem bez odpovědi{remindedNoAnswer ? ` (${remindedNoAnswer})` : ''}
+                    {t('Znovu všem bez odpovědi', 'Again to everyone without an answer')}{remindedNoAnswer ? ` (${remindedNoAnswer})` : ''}
                   </button>
                 </form>
                 <form action={sendReminderTest}>
-                  <button className="btn btn-ghost btn-small" type="submit">Ukázku na {user.email}</button>
+                  <button className="btn btn-ghost btn-small" type="submit">{t('Ukázku na', 'Sample to')} {user.email}</button>
                 </form>
-                <a className="btn btn-ghost btn-small" href="/setkani/pripominka?t=ukazka" target="_blank" rel="noopener noreferrer">Ukázka stránky</a>
+                <a className="btn btn-ghost btn-small" href="/setkani/pripominka?t=ukazka" target="_blank" rel="noopener noreferrer">{t('Ukázka stránky', 'Sample page')}</a>
               </div>
             </div>
 
             <div className="card" style={{ overflowX: 'auto' }}>
-              <h2 style={{ fontSize: 22, marginBottom: 12 }}>Seznam hostů ({all.length})</h2>
+              <h2 style={{ fontSize: 22, marginBottom: 12 }}>{t('Seznam hostů', 'Guest list')} ({all.length})</h2>
               {all.length === 0 ? (
-                <p className="muted small">Zatím tu nikdo není. Přidej hosty v kroku 1.</p>
+                <p className="muted small">{t('Zatím tu nikdo není. Přidej hosty v kroku 1.', 'Nobody here yet. Add guests in step 1.')}</p>
               ) : (
                 <table className="admin-table">
                   <thead>
                     <tr>
-                      <th>Host</th>
-                      <th>Pozvánka</th>
-                      <th>Odpověď</th>
-                      <th>Připomínka</th>
-                      <th>Odpověď</th>
-                      <th>Teď platí</th>
-                      <th>Akce</th>
+                      <th>{t('Host', 'Guest')}</th>
+                      <th>{t('Pozvánka', 'Invitation')}</th>
+                      <th>{t('Odpověď', 'Answer')}</th>
+                      <th>{t('Připomínka', 'Reminder')}</th>
+                      <th>{t('Odpověď', 'Answer')}</th>
+                      <th>{t('Teď platí', 'Current')}</th>
+                      <th>{t('Akce', 'Actions')}</th>
                     </tr>
                   </thead>
-                  <tbody>{all.map((i) => <Row key={i.id} i={i} />)}</tbody>
+                  <tbody>{all.map((i) => <Row key={i.id} i={i} t={t} d={d} />)}</tbody>
                 </table>
               )}
             </div>

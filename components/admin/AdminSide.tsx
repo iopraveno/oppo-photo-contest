@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import type { Activity, NavLink } from '@/lib/admin-activities';
+import { translator, type Lang, type T } from '@/lib/admin-lang';
+import LangSwitch from './LangSwitch';
 
 // Client part of the admin menu: only decides which link is the current page.
 
@@ -14,7 +16,8 @@ function isActive(link: NavLink, pathname: string, verze: string) {
 }
 
 /** The whole side panel: on phones the menu folds behind a button and closes after each navigation. */
-export default function AdminSide({ activities, brand, user }: { activities: Activity[]; brand: ReactNode; user: ReactNode }) {
+export default function AdminSide({ activities, brand, user, lang }: { activities: Activity[]; brand: ReactNode; user: ReactNode; lang: Lang }) {
+  const t = translator(lang);
   const pathname = usePathname();
   const verze = useSearchParams().get('verze') ?? '';
   const [open, setOpen] = useState(false);
@@ -23,23 +26,24 @@ export default function AdminSide({ activities, brand, user }: { activities: Act
     <aside className={`adm-side${open ? ' is-open' : ''}`}>
       <div className="adm-brand">
         {brand}
+        <LangSwitch lang={lang} />
         <button type="button" className="adm-menu-btn" aria-expanded={open} aria-controls="adm-menu" onClick={() => setOpen((v) => !v)}>
-          {open ? 'Zavřít' : 'Menu'}
+          {open ? t('Zavřít', 'Close') : 'Menu'}
         </button>
       </div>
       <div className="adm-fold" id="adm-menu">
-        <AdminNav activities={activities} pathname={pathname} verze={verze} />
+        <AdminNav activities={activities} pathname={pathname} verze={verze} t={t} />
         {user}
       </div>
     </aside>
   );
 }
 
-function AdminNav({ activities, pathname, verze }: { activities: Activity[]; pathname: string; verze: string }) {
+function AdminNav({ activities, pathname, verze, t }: { activities: Activity[]; pathname: string; verze: string; t: T }) {
   return (
-    <nav className="adm-nav" aria-label="Administrace">
+    <nav className="adm-nav" aria-label={t('Administrace', 'Admin')}>
       <Link href="/admin" className={`adm-nav-home${pathname === '/admin' ? ' is-on' : ''}`} aria-current={pathname === '/admin' ? 'page' : undefined}>
-        Přehled akcí
+        {t('Přehled akcí', 'All activities')}
       </Link>
       {activities.map((a) => {
         const groupOn = a.links.some((l) => isActive(l, pathname, verze));

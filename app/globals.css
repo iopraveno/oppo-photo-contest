@@ -566,8 +566,15 @@ html:has([data-anketa]), body:has([data-anketa]) { background: #f7f7f9; }
 .adm { display: grid; grid-template-columns: 272px minmax(0, 1fr); min-height: 100vh; background: #f4f2ee; }
 .adm-side { position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; padding: 26px 18px 20px; background: #141414; color: #f2efea; }
 .adm-brand { display: flex; align-items: center; gap: 12px; padding: 0 8px; }
-.adm-brand span { font-size: 14px; color: #9a958c; }
+.adm-brand-id { display: grid; gap: 5px; justify-items: start; }
+.adm-brand-id a { display: inline-flex; }
+.adm-brand-id span { font-size: 12px; line-height: 1; color: #9a958c; }
 .adm-menu-btn { display: none; margin-left: auto; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.25); background: transparent; color: #f2efea; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.adm-lang { margin-left: auto; display: inline-flex; padding: 2px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.2); }
+.adm-lang button { min-width: 36px; min-height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: #9a958c; font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; cursor: pointer; }
+.adm-lang button[aria-pressed='true'] { background: #f2efea; color: #141414; }
+.adm-lang button:hover:not([aria-pressed='true']) { color: #f2efea; }
+.adm-lang[aria-busy='true'] { opacity: 0.6; }
 .adm-fold { display: flex; flex-direction: column; gap: 22px; flex: 1; }
 .adm-nav { display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .adm-nav a { color: inherit; text-decoration: none; }
@@ -622,7 +629,8 @@ html:has([data-anketa]), body:has([data-anketa]) { background: #f7f7f9; }
 @media (max-width: 900px) {
   .adm { grid-template-columns: minmax(0, 1fr); }
   .adm-side { position: sticky; top: 0; z-index: 20; height: auto; max-height: 100vh; gap: 14px; padding: 14px 16px; }
-  .adm-menu-btn { display: inline-flex; align-items: center; }
+  .adm-menu-btn { display: inline-flex; align-items: center; margin-left: 0; }
+  .adm-lang button { min-height: 34px; }
   .adm-fold { display: none; gap: 14px; padding-bottom: 6px; }
   .adm-side.is-open .adm-fold { display: flex; }
   .adm-nav { flex-direction: row; flex-wrap: wrap; gap: 8px; }

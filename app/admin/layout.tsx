@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { getUser } from '@/lib/auth';
 import { visibleActivities } from '@/lib/admin-activities';
+import { adminLang } from '@/lib/admin-lang-server';
 import { BrandLogo } from '@/components/Logo';
 import AdminSide from '@/components/admin/AdminSide';
 
@@ -11,26 +12,28 @@ import AdminSide from '@/components/admin/AdminSide';
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const user = await getUser();
-  const list = visibleActivities(user?.email);
+  const { lang, t } = await adminLang();
+  const list = visibleActivities(user?.email, lang);
   if (!user || list.length === 0) return <div className="adm-plain">{children}</div>;
 
   return (
-    <div className="adm">
+    <div className="adm" lang={lang}>
       <Suspense fallback={<aside className="adm-side" />}>
         <AdminSide
+          lang={lang}
           activities={list}
           brand={
-            <>
-              <Link href="/admin" aria-label="Přehled akcí"><BrandLogo brand="oppo" height={18} /></Link>
-              <span>Administrace</span>
-            </>
+            <div className="adm-brand-id">
+              <Link href="/admin" aria-label={t('Přehled akcí', 'All activities')}><BrandLogo brand="oppo" height={18} /></Link>
+              <span>{t('Administrace', 'Admin')}</span>
+            </div>
           }
           user={
             <div className="adm-user">
               <span className="adm-user-mail" title={user.email}>{user.email}</span>
               <div className="adm-user-links">
-                <Link href="/">Web soutěže</Link>
-                <form action="/odhlasit" method="post"><button type="submit">Odhlásit</button></form>
+                <Link href="/">{t('Web soutěže', 'Contest website')}</Link>
+                <form action="/odhlasit" method="post"><button type="submit">{t('Odhlásit', 'Sign out')}</button></form>
               </div>
             </div>
           }

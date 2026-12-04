@@ -4,20 +4,22 @@ import { requireAdmin } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getStats, type Entry } from '@/lib/data';
 import { CONTEST } from '@/lib/config';
-import { longDate } from '@/lib/contest';
 import PageHead from '@/components/admin/PageHead';
+import { adminLang } from '@/lib/admin-lang-server';
 import { addEntry, deleteEntry, setHidden } from '../actions';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Lovci světla: fotky', robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await adminLang();
+  return { title: t('Lovci světla: fotky', 'Photo contest: photos'), robots: { index: false, follow: false } };
+}
 
 type Search = Promise<{ ok?: string; err?: string }>;
-
-const timeFmt = new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Prague' });
 
 export default async function ContestAdmin({ searchParams }: { searchParams: Search }) {
   await requireAdmin('/admin/soutez');
   const { ok, err } = await searchParams;
+  const { t, d } = await adminLang();
   const supabase = createAdminClient();
   const [{ data }, stats] = await Promise.all([
     supabase.from('entry_scores').select('*').order('created_at', { ascending: false }),
@@ -31,59 +33,71 @@ export default async function ContestAdmin({ searchParams }: { searchParams: Sea
     <section className="section">
       <div className="container" style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
         <PageHead
-          title="Lovci světla: fotky"
+          title={t('Lovci světla: fotky', 'Photo contest: photos')}
           activity="soutez"
-          meta={<span>{longDate(CONTEST.start)} až {longDate(CONTEST.votingEnd)}</span>}
+          meta={<span>{d.long(CONTEST.start)} {t('až', 'to')} {d.long(CONTEST.votingEnd)}</span>}
           links={
             <>
-              <Link className="btn btn-ghost btn-small" href="/admin/hlasy">Kontrola hlasů</Link>
-              <a className="btn btn-ghost btn-small" href="/api/admin/export?typ=fotky">Export fotek (CSV)</a>
-              <a className="btn btn-ghost btn-small" href="/api/admin/export?typ=hlasy">Export hlasů (CSV)</a>
+              <Link className="btn btn-ghost btn-small" href="/admin/hlasy">{t('Kontrola hlasů', 'Vote check')}</Link>
+              <a className="btn btn-ghost btn-small" href="/api/admin/export?typ=fotky">{t('Export fotek (CSV)', 'Export photos (CSV)')}</a>
+              <a className="btn btn-ghost btn-small" href="/api/admin/export?typ=hlasy">{t('Export hlasů (CSV)', 'Export votes (CSV)')}</a>
             </>
           }
         >
-          Jednou až dvakrát denně projdi na Instagramu {CONTEST.hashtag} a označení @{CONTEST.instagramHandle} a nové příspěvky přidej sem.
+          {t(
+            `Jednou až dvakrát denně projdi na Instagramu ${CONTEST.hashtag} a označení @${CONTEST.instagramHandle} a nové příspěvky přidej sem.`,
+            `Once or twice a day, check ${CONTEST.hashtag} and tags of @${CONTEST.instagramHandle} on Instagram and add new posts here.`,
+          )}
         </PageHead>
 
         {ok && <p className="alert alert-ok">{ok}</p>}
         {err && <p className="alert alert-err">{err}</p>}
 
         <div className="stats">
-          <div className="stat"><div className="stat-num">{stats.entrants}</div><div className="muted">soutěžících (milník)</div></div>
-          <div className="stat"><div className="stat-num">{stats.photos}</div><div className="muted">fotek v galerii</div></div>
-          <div className="stat"><div className="stat-num">{stats.votes}</div><div className="muted">hlasů</div></div>
+          <div className="stat"><div className="stat-num">{stats.entrants}</div><div className="muted">{t('soutěžících (milník)', 'entrants (milestone)')}</div></div>
+          <div className="stat"><div className="stat-num">{stats.photos}</div><div className="muted">{t('fotek v galerii', 'photos in the gallery')}</div></div>
+          <div className="stat"><div className="stat-num">{stats.votes}</div><div className="muted">{t('hlasů', 'votes')}</div></div>
         </div>
 
         <div className="card">
-          <h2 style={{ fontSize: 24, marginBottom: 16 }}>Přidat příspěvek</h2>
+          <h2 style={{ fontSize: 24, marginBottom: 16 }}>{t('Přidat příspěvek', 'Add a post')}</h2>
           <form action={addEntry} className="form" style={{ maxWidth: 560 }}>
             <div className="field">
-              <label htmlFor="url">Odkaz na příspěvek</label>
+              <label htmlFor="url">{t('Odkaz na příspěvek', 'Link to the post')}</label>
               <input id="url" name="url" className="input" placeholder="https://www.instagram.com/p/…" required />
             </div>
             <div className="field">
-              <label htmlFor="handle">Instagram autora (bez @)</label>
+              <label htmlFor="handle">{t('Instagram autora (bez @)', "Author's Instagram (without @)")}</label>
               <input id="handle" name="handle" className="input" placeholder="jana.foti" required />
             </div>
-            <label className="checkbox"><input type="checkbox" name="oppo" /> V popisku je {CONTEST.oppoHashtag}</label>
-            <label className="checkbox"><input type="checkbox" name="force" /> Přidat i přes limit (víc než 1 fotka týdně nebo víc než {CONTEST.maxEntriesPerPerson})</label>
-            <button type="submit" className="btn btn-primary">Schválit a přidat do galerie</button>
+            <label className="checkbox"><input type="checkbox" name="oppo" /> {t(`V popisku je ${CONTEST.oppoHashtag}`, `The caption has ${CONTEST.oppoHashtag}`)}</label>
+            <label className="checkbox">
+              <input type="checkbox" name="force" />{' '}
+              {t(
+                `Přidat i přes limit (víc než 1 fotka týdně nebo víc než ${CONTEST.maxEntriesPerPerson})`,
+                `Add despite the limit (more than 1 photo a week or more than ${CONTEST.maxEntriesPerPerson})`,
+              )}
+            </label>
+            <button type="submit" className="btn btn-primary">{t('Schválit a přidat do galerie', 'Approve and add to the gallery')}</button>
           </form>
           <p className="small muted" style={{ marginTop: 12 }}>
-            Před přidáním zkontroluj: fotka sedí do tématu, účet je veřejný a sleduje nás, příspěvek je jedna fotka a v popisku je {CONTEST.hashtag}.
+            {t(
+              `Před přidáním zkontroluj: fotka sedí do tématu, účet je veřejný a sleduje nás, příspěvek je jedna fotka a v popisku je ${CONTEST.hashtag}.`,
+              `Before adding, check that the photo fits the theme, the account is public and follows us, the post is a single photo and the caption has ${CONTEST.hashtag}.`,
+            )}
           </p>
         </div>
 
         <div className="card" style={{ overflowX: 'auto' }}>
-          <h2 style={{ fontSize: 24, marginBottom: 16 }}>Fotky ({entries.length})</h2>
+          <h2 style={{ fontSize: 24, marginBottom: 16 }}>{t('Fotky', 'Photos')} ({entries.length})</h2>
           <table className="admin-table">
             <thead>
               <tr>
-                <th>Autor</th>
-                <th>Příspěvek</th>
-                <th>Hlasy</th>
-                <th>Přidáno</th>
-                <th>Akce</th>
+                <th>{t('Autor', 'Author')}</th>
+                <th>{t('Příspěvek', 'Post')}</th>
+                <th>{t('Hlasy', 'Votes')}</th>
+                <th>{t('Přidáno', 'Added')}</th>
+                <th>{t('Akce', 'Actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -92,23 +106,23 @@ export default async function ContestAdmin({ searchParams }: { searchParams: Sea
                   <td>
                     <a href={`https://www.instagram.com/${e.author_handle}/`} target="_blank" rel="noopener noreferrer">@{e.author_handle}</a>
                     {e.shot_on_oppo && <span className="badge">OPPO</span>}
-                    {(perAuthor.get(e.author_handle) ?? 0) > CONTEST.maxEntriesPerPerson && <span className="badge">nad limit</span>}
-                    {e.hidden && <span className="badge">skryto</span>}
+                    {(perAuthor.get(e.author_handle) ?? 0) > CONTEST.maxEntriesPerPerson && <span className="badge">{t('nad limit', 'over the limit')}</span>}
+                    {e.hidden && <span className="badge">{t('skryto', 'hidden')}</span>}
                   </td>
                   <td><a href={e.permalink} target="_blank" rel="noopener noreferrer">{e.shortcode}</a></td>
                   <td><Link href={`/admin/hlasy?fotka=${e.id}`}>{e.votes}</Link></td>
-                  <td>{timeFmt.format(new Date(e.created_at))}</td>
+                  <td>{d.stamp(e.created_at)}</td>
                   <td>
                     <div className="row-actions">
                       <form action={setHidden}>
                         <input type="hidden" name="id" value={e.id} />
                         <input type="hidden" name="hidden" value={e.hidden ? 'false' : 'true'} />
-                        <button className="btn btn-ghost btn-small" type="submit">{e.hidden ? 'Zobrazit' : 'Skrýt'}</button>
+                        <button className="btn btn-ghost btn-small" type="submit">{e.hidden ? t('Zobrazit', 'Show') : t('Skrýt', 'Hide')}</button>
                       </form>
                       <form action={deleteEntry} className="row-actions">
                         <input type="hidden" name="id" value={e.id} />
-                        <input name="confirm" className="input" placeholder="ano" style={{ width: 64, minHeight: 38 }} aria-label="Potvrzení smazání" />
-                        <button className="btn btn-dark btn-small" type="submit">Smazat</button>
+                        <input name="confirm" className="input" placeholder={t('ano', 'yes')} style={{ width: 64, minHeight: 38 }} aria-label={t('Potvrzení smazání', 'Confirm delete')} />
+                        <button className="btn btn-dark btn-small" type="submit">{t('Smazat', 'Delete')}</button>
                       </form>
                     </div>
                   </td>

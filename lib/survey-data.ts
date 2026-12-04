@@ -134,16 +134,16 @@ export function countMatrix(rows: SurveyResponse[], q: Question) {
   });
 }
 
-export function sourceLabel(src: string) {
-  if (src === 'primo') return 'Přímý odkaz';
-  if (src === 'sdileni') return 'Sdílení z dotazníku';
+export function sourceLabel(src: string, lang: 'cs' | 'en' = 'cs') {
+  if (src === 'primo') return lang === 'en' ? 'Direct link' : 'Přímý odkaz';
+  if (src === 'sdileni') return lang === 'en' ? 'Shared from the survey' : 'Sdílení z dotazníku';
   return src;
 }
 
-export function countSources(rows: SurveyResponse[]): Count[] {
+export function countSources(rows: SurveyResponse[], lang: 'cs' | 'en' = 'cs'): Count[] {
   const map = new Map<string, number>();
   rows.forEach((r) => map.set(r.src, (map.get(r.src) ?? 0) + 1));
-  return [...map.entries()].sort((a, b) => b[1] - a[1]).map(([value, count]) => ({ value, label: sourceLabel(value), count }));
+  return [...map.entries()].sort((a, b) => b[1] - a[1]).map(([value, count]) => ({ value, label: sourceLabel(value, lang), count }));
 }
 
 export function median(values: number[]) {

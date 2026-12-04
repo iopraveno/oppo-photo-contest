@@ -3,19 +3,22 @@ import Link from 'next/link';
 import { requireAdmin } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import PageHead from '@/components/admin/PageHead';
+import { adminLang } from '@/lib/admin-lang-server';
 import { deleteVote, deleteVotesByIp } from '../actions';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Kontrola hlasů', robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await adminLang();
+  return { title: t('Kontrola hlasů', 'Vote check'), robots: { index: false, follow: false } };
+}
 
 type Search = Promise<{ fotka?: string; ok?: string; err?: string }>;
 type Vote = { id: number; entry_id: string; voter_email: string | null; ip_hash: string | null; created_at: string; entries: { author_handle: string } | null };
 
-const timeFmt = new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Europe/Prague' });
-
 export default async function VotesPage({ searchParams }: { searchParams: Search }) {
   await requireAdmin('/admin/hlasy');
   const { fotka, ok, err } = await searchParams;
+  const { t, d } = await adminLang();
   const supabase = createAdminClient();
 
   let query = supabase
@@ -44,23 +47,26 @@ export default async function VotesPage({ searchParams }: { searchParams: Search
     <section className="section">
       <div className="container" style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
         <PageHead
-          title="Lovci světla: kontrola hlasů"
+          title={t('Lovci světla: kontrola hlasů', 'Photo contest: vote check')}
           activity="soutez"
           links={
             <>
-              <Link className="btn btn-ghost btn-small" href="/admin/soutez">Fotky</Link>
-              <a className="btn btn-ghost btn-small" href="/api/admin/export?typ=hlasy">Export hlasů (CSV)</a>
+              <Link className="btn btn-ghost btn-small" href="/admin/soutez">{t('Fotky', 'Photos')}</Link>
+              <a className="btn btn-ghost btn-small" href="/api/admin/export?typ=hlasy">{t('Export hlasů (CSV)', 'Export votes (CSV)')}</a>
             </>
           }
         >
-          Hledej skoky: hodně hlasů z jedné IP adresy nebo desítky hlasů pro jednu fotku během jedné hodiny. Podezřelé hlasy zruš.
+          {t(
+            'Hledej skoky: hodně hlasů z jedné IP adresy nebo desítky hlasů pro jednu fotku během jedné hodiny. Podezřelé hlasy zruš.',
+            'Look for spikes: many votes from one IP address or dozens of votes for one photo within an hour. Cancel suspicious votes.',
+          )}
         </PageHead>
         {ok && <p className="alert alert-ok">{ok}</p>}
         {err && <p className="alert alert-err">{err}</p>}
 
         <div className="grid-3" style={{ marginTop: 0 }}>
           <div className="card" style={{ overflowX: 'auto' }}>
-            <h2 style={{ fontSize: 20, marginBottom: 12 }}>Nejvíc hlasů z jedné IP (24 h)</h2>
+            <h2 style={{ fontSize: 20, marginBottom: 12 }}>{t('Nejvíc hlasů z jedné IP (24 h)', 'Most votes from one IP (24 h)')}</h2>
             <table className="admin-table">
               <tbody>
                 {topIps.map(([ip, n]) => (
@@ -70,7 +76,7 @@ export default async function VotesPage({ searchParams }: { searchParams: Search
                     <td>
                       <form action={deleteVotesByIp}>
                         <input type="hidden" name="ip" value={ip} />
-                        <button className="btn btn-ghost btn-small" type="submit">Zrušit vše</button>
+                        <button className="btn btn-ghost btn-small" type="submit">{t('Zrušit vše', 'Cancel all')}</button>
                       </form>
                     </td>
                   </tr>
@@ -79,7 +85,7 @@ export default async function VotesPage({ searchParams }: { searchParams: Search
             </table>
           </div>
           <div className="card" style={{ overflowX: 'auto' }}>
-            <h2 style={{ fontSize: 20, marginBottom: 12 }}>Nejvíc hlasů za hodinu (24 h)</h2>
+            <h2 style={{ fontSize: 20, marginBottom: 12 }}>{t('Nejvíc hlasů za hodinu (24 h)', 'Most votes per hour (24 h)')}</h2>
             <table className="admin-table">
               <tbody>
                 {spikes.map(([key, n]) => {
@@ -99,23 +105,24 @@ export default async function VotesPage({ searchParams }: { searchParams: Search
 
         <div className="card" style={{ overflowX: 'auto' }}>
           <h2 style={{ fontSize: 20, marginBottom: 12 }}>
-            {fotka ? 'Hlasy pro vybranou fotku' : 'Posledních 300 hlasů'} {fotka && <Link href="/admin/hlasy" className="small">(zobrazit vše)</Link>}
+            {fotka ? t('Hlasy pro vybranou fotku', 'Votes for the selected photo') : t('Posledních 300 hlasů', 'Latest 300 votes')}{' '}
+            {fotka && <Link href="/admin/hlasy" className="small">({t('zobrazit vše', 'show all')})</Link>}
           </h2>
           <table className="admin-table">
             <thead>
-              <tr><th>Čas</th><th>Fotka</th><th>E-mail</th><th>IP</th><th></th></tr>
+              <tr><th>{t('Čas', 'Time')}</th><th>{t('Fotka', 'Photo')}</th><th>E-mail</th><th>IP</th><th></th></tr>
             </thead>
             <tbody>
               {votes.map((v) => (
                 <tr key={v.id}>
-                  <td>{timeFmt.format(new Date(v.created_at))}</td>
+                  <td>{d.stampSec(v.created_at)}</td>
                   <td><Link href={`/admin/hlasy?fotka=${v.entry_id}`}>@{v.entries?.author_handle ?? '?'}</Link></td>
                   <td>{v.voter_email}</td>
                   <td><code>{v.ip_hash?.slice(0, 10)}</code></td>
                   <td>
                     <form action={deleteVote}>
                       <input type="hidden" name="id" value={v.id} />
-                      <button className="btn btn-ghost btn-small" type="submit">Zrušit</button>
+                      <button className="btn btn-ghost btn-small" type="submit">{t('Zrušit', 'Cancel')}</button>
                     </form>
                   </td>
                 </tr>

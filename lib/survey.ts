@@ -575,9 +575,9 @@ export function formatAnswer(q: Question, v: AnswerValue | undefined): string {
 }
 
 /** Keep pre-ranking responses readable without assigning them a fictitious order. */
-export function formatResponseAnswer(q: Question, answers: Answers): string {
+export function formatResponseAnswer(q: Question, answers: Answers, earlier = 'Dřívější výběr bez pořadí'): string {
   if (q.kind === 'multi' && q.ranked && answers[q.id] === undefined && q.previousId && answers[q.previousId] !== undefined) {
-    return `Dřívější výběr bez pořadí: ${formatAnswer({ ...q, ranked: false }, answers[q.previousId])}`;
+    return `${earlier}: ${formatAnswer({ ...q, ranked: false }, answers[q.previousId])}`;
   }
   return formatAnswer(q, answers[q.id]);
 }
