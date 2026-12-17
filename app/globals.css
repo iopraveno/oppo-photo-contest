@@ -663,8 +663,9 @@ html:has([data-anketa]), body:has([data-anketa]) { background: #f7f7f9; }
 .sk-steps li.is-done { color: #1d7a45; }
 .sk-steps li.is-done::before { content: '✓'; background: #1d7a45; border-color: #1d7a45; color: #fff; }
 .sk-steps li.is-current { color: var(--ink); }
-.sk-nda { display: grid; gap: 18px; }
-.sk-nda-fields { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 14px; }
+.sk-nda { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.sk-nda-fields { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.sk-nda-fields .input { width: 100%; min-width: 0; box-sizing: border-box; }
 .sk-nda-fields .field { margin: 0; }
 .sk-nda-email { margin: -8px 0 0; }
 .sk-nda-doc { max-height: 380px; overflow: auto; padding: 22px 24px; border: 1px solid var(--line); border-radius: 12px; background: #fbfaf8; font-size: 14px; line-height: 1.55; color: var(--ink-2); }
