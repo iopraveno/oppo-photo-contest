@@ -7,6 +7,8 @@ import { CONTEST } from '@/lib/config';
 import PageHead from '@/components/admin/PageHead';
 import { adminLang } from '@/lib/admin-lang-server';
 import { addEntry, deleteEntry, setHidden } from '../actions';
+import SubmitButton from '@/components/SubmitButton';
+import Flash from '@/components/admin/Flash';
 
 export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
@@ -14,11 +16,11 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('Lovci světla: fotky', 'Photo contest: photos'), robots: { index: false, follow: false } };
 }
 
-type Search = Promise<{ ok?: string; err?: string }>;
+type Search = Promise<{ ok?: string; err?: string; n?: string }>;
 
 export default async function ContestAdmin({ searchParams }: { searchParams: Search }) {
   await requireAdmin('/admin/soutez');
-  const { ok, err } = await searchParams;
+  const { ok, err, n } = await searchParams;
   const { t, d } = await adminLang();
   const supabase = createAdminClient();
   const [{ data }, stats] = await Promise.all([
@@ -50,8 +52,7 @@ export default async function ContestAdmin({ searchParams }: { searchParams: Sea
           )}
         </PageHead>
 
-        {ok && <p className="alert alert-ok">{ok}</p>}
-        {err && <p className="alert alert-err">{err}</p>}
+        <Flash key={n} ok={ok} err={err} closeLabel={t('Zavřít', 'Close')} />
 
         <div className="stats">
           <div className="stat"><div className="stat-num">{stats.entrants}</div><div className="muted">{t('soutěžících (milník)', 'entrants (milestone)')}</div></div>
@@ -78,7 +79,7 @@ export default async function ContestAdmin({ searchParams }: { searchParams: Sea
                 `Add despite the limit (more than 1 photo a week or more than ${CONTEST.maxEntriesPerPerson})`,
               )}
             </label>
-            <button type="submit" className="btn btn-primary">{t('Schválit a přidat do galerie', 'Approve and add to the gallery')}</button>
+            <SubmitButton className="btn btn-primary">{t('Schválit a přidat do galerie', 'Approve and add to the gallery')}</SubmitButton>
           </form>
           <p className="small muted" style={{ marginTop: 12 }}>
             {t(
@@ -117,12 +118,12 @@ export default async function ContestAdmin({ searchParams }: { searchParams: Sea
                       <form action={setHidden}>
                         <input type="hidden" name="id" value={e.id} />
                         <input type="hidden" name="hidden" value={e.hidden ? 'false' : 'true'} />
-                        <button className="btn btn-ghost btn-small" type="submit">{e.hidden ? t('Zobrazit', 'Show') : t('Skrýt', 'Hide')}</button>
+                        <SubmitButton className="btn btn-ghost btn-small">{e.hidden ? t('Zobrazit', 'Show') : t('Skrýt', 'Hide')}</SubmitButton>
                       </form>
                       <form action={deleteEntry} className="row-actions">
                         <input type="hidden" name="id" value={e.id} />
                         <input name="confirm" className="input" placeholder={t('ano', 'yes')} style={{ width: 64, minHeight: 38 }} aria-label={t('Potvrzení smazání', 'Confirm delete')} />
-                        <button className="btn btn-dark btn-small" type="submit">{t('Smazat', 'Delete')}</button>
+                        <SubmitButton className="btn btn-dark btn-small">{t('Smazat', 'Delete')}</SubmitButton>
                       </form>
                     </div>
                   </td>

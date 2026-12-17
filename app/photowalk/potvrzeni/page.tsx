@@ -12,6 +12,7 @@ import {
   type Signup,
 } from '@/lib/photowalk';
 import { answerAttendance } from './actions';
+import SubmitButton from '@/components/SubmitButton';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
@@ -44,7 +45,7 @@ function Answer({ token, answer, label, primary }: { token: string; answer: 'yes
     <form action={answerAttendance}>
       <input type="hidden" name="t" value={token} />
       <input type="hidden" name="answer" value={answer} />
-      <button type="submit" className={`btn ${primary ? 'btn-black' : 'btn-ghost'}`}>{label}</button>
+      <SubmitButton className={`btn ${primary ? 'btn-black' : 'btn-ghost'}`}>{label}</SubmitButton>
     </form>
   );
 }

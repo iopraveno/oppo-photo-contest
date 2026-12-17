@@ -4,6 +4,7 @@ import { SETKANI } from '@/lib/config';
 import { answersOpen, atStart, emailFromLink, finalAnswer, findInviteByToken, isEmail, markSeen, onDay, SAMPLE_TOKEN, type Invite } from '@/lib/setkani';
 import { answerByEmail, answerInvite, answerOpen } from './actions';
 import { nb, Answer, BadLink, CalendarButtons, Closed, Facts, NO_PHOTOS, sampleInvite, SaveError, Shell } from './ui';
+import SubmitButton from '@/components/SubmitButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +28,7 @@ function ByEmail({ e, answer, label, primary }: { e: string; answer: 'yes' | 'no
     <form action={answerByEmail}>
       <input type="hidden" name="e" value={e} />
       <input type="hidden" name="answer" value={answer} />
-      <button type="submit" className={`btn ${primary ? 'btn-black' : 'btn-ghost'}`}>{label}</button>
+      <SubmitButton className={`btn ${primary ? 'btn-black' : 'btn-ghost'}`}>{label}</SubmitButton>
     </form>
   );
 }
@@ -104,13 +105,13 @@ export default async function InvitePage({ searchParams }: { searchParams: Searc
           <div className="pw-rsvp-actions">
             {wantsNo ? (
               <>
-                <button type="submit" name="answer" value="no" className="btn btn-black">Nemůžu</button>
-                <button type="submit" name="answer" value="yes" className="btn btn-ghost">Ale ne, přijdu</button>
+                <SubmitButton name="answer" value="no" className="btn btn-black">Nemůžu</SubmitButton>
+                <SubmitButton name="answer" value="yes" className="btn btn-ghost">Ale ne, přijdu</SubmitButton>
               </>
             ) : (
               <>
-                <button type="submit" name="answer" value="yes" className="btn btn-black">Ano, přijdu</button>
-                <button type="submit" name="answer" value="no" className="btn btn-ghost">Nemůžu</button>
+                <SubmitButton name="answer" value="yes" className="btn btn-black">Ano, přijdu</SubmitButton>
+                <SubmitButton name="answer" value="no" className="btn btn-ghost">Nemůžu</SubmitButton>
               </>
             )}
           </div>

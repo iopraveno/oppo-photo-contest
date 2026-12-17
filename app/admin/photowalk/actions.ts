@@ -14,7 +14,7 @@ import { confirmsDelete, type T } from '@/lib/admin-lang';
 const PATH = '/admin/photowalk';
 
 function back(params: Record<string, string>): never {
-  redirect(`${PATH}?${new URLSearchParams(params).toString()}`);
+  redirect(`${PATH}?${new URLSearchParams({ ...params, n: Date.now().toString(36) }).toString()}`);
 }
 
 function refresh() {

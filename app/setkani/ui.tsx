@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { BrandLogo } from '@/components/Logo';
 import { SETKANI } from '@/lib/config';
 import { dayLabel, googleCalendarUrl, SAMPLE_TOKEN, SETKANI_PATH, timeLabel, type Invite } from '@/lib/setkani';
+import SubmitButton from '@/components/SubmitButton';
 
 // Shared pieces of the two hidden pages. No contest header or footer: the pages are for invited guests only.
 
@@ -58,7 +59,7 @@ export function Answer({ action, token, answer, label, primary }: { action: (for
     <form action={action}>
       <input type="hidden" name="t" value={token} />
       <input type="hidden" name="answer" value={answer} />
-      <button type="submit" className={`btn ${primary ? 'btn-black' : 'btn-ghost'}`}>{label}</button>
+      <SubmitButton className={`btn ${primary ? 'btn-black' : 'btn-ghost'}`}>{label}</SubmitButton>
     </form>
   );
 }

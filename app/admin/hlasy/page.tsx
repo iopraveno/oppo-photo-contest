@@ -5,6 +5,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import PageHead from '@/components/admin/PageHead';
 import { adminLang } from '@/lib/admin-lang-server';
 import { deleteVote, deleteVotesByIp } from '../actions';
+import SubmitButton from '@/components/SubmitButton';
+import Flash from '@/components/admin/Flash';
 
 export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
@@ -12,12 +14,12 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('Kontrola hlasů', 'Vote check'), robots: { index: false, follow: false } };
 }
 
-type Search = Promise<{ fotka?: string; ok?: string; err?: string }>;
+type Search = Promise<{ fotka?: string; ok?: string; err?: string; n?: string }>;
 type Vote = { id: number; entry_id: string; voter_email: string | null; ip_hash: string | null; created_at: string; entries: { author_handle: string } | null };
 
 export default async function VotesPage({ searchParams }: { searchParams: Search }) {
   await requireAdmin('/admin/hlasy');
-  const { fotka, ok, err } = await searchParams;
+  const { fotka, ok, err, n } = await searchParams;
   const { t, d } = await adminLang();
   const supabase = createAdminClient();
 
@@ -61,8 +63,7 @@ export default async function VotesPage({ searchParams }: { searchParams: Search
             'Look for spikes: many votes from one IP address or dozens of votes for one photo within an hour. Cancel suspicious votes.',
           )}
         </PageHead>
-        {ok && <p className="alert alert-ok">{ok}</p>}
-        {err && <p className="alert alert-err">{err}</p>}
+        <Flash key={n} ok={ok} err={err} closeLabel={t('Zavřít', 'Close')} />
 
         <div className="grid-3" style={{ marginTop: 0 }}>
           <div className="card" style={{ overflowX: 'auto' }}>
@@ -76,7 +77,7 @@ export default async function VotesPage({ searchParams }: { searchParams: Search
                     <td>
                       <form action={deleteVotesByIp}>
                         <input type="hidden" name="ip" value={ip} />
-                        <button className="btn btn-ghost btn-small" type="submit">{t('Zrušit vše', 'Cancel all')}</button>
+                        <SubmitButton className="btn btn-ghost btn-small">{t('Zrušit vše', 'Cancel all')}</SubmitButton>
                       </form>
                     </td>
                   </tr>
@@ -122,7 +123,7 @@ export default async function VotesPage({ searchParams }: { searchParams: Search
                   <td>
                     <form action={deleteVote}>
                       <input type="hidden" name="id" value={v.id} />
-                      <button className="btn btn-ghost btn-small" type="submit">{t('Zrušit', 'Cancel')}</button>
+                      <SubmitButton className="btn btn-ghost btn-small">{t('Zrušit', 'Cancel')}</SubmitButton>
                     </form>
                   </td>
                 </tr>

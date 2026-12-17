@@ -10,7 +10,7 @@ import { adminLang } from '@/lib/admin-lang-server';
 import { confirmsDelete } from '@/lib/admin-lang';
 
 function back(params: Record<string, string>, path = '/admin/soutez'): never {
-  redirect(`${path}?${new URLSearchParams(params).toString()}`);
+  redirect(`${path}?${new URLSearchParams({ ...params, n: Date.now().toString(36) }).toString()}`);
 }
 
 /** Week number of the contest (1, 2, 3…) for a date. */

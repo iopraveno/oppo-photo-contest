@@ -20,6 +20,8 @@ import {
   sendReminders,
   sendReminderTest,
 } from './actions';
+import SubmitButton from '@/components/SubmitButton';
+import Flash from '@/components/admin/Flash';
 
 export const dynamic = 'force-dynamic';
 // Sending to everyone goes one e-mail at a time over SMTP.
@@ -29,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('Ukázka novinek: hosté', 'Product preview: guests'), robots: { index: false, follow: false } };
 }
 
-type Search = Promise<{ ok?: string; err?: string }>;
+type Search = Promise<{ ok?: string; err?: string; n?: string }>;
 
 type L = { t: T; d: AdminDates };
 const source = (s: string, t: T) =>
@@ -123,32 +125,32 @@ function Row({ i, t, d, tracking }: { i: Invite; tracking: boolean } & L) {
         <div className="row-actions">
           <form action={sendInvite}>
             <input type="hidden" name="id" value={i.id} />
-            <button className="btn btn-ghost btn-small" type="submit">{i.invite_sent_at ? t('Pozvánku znovu', 'Invite again') : t('Poslat pozvánku', 'Send invitation')}</button>
+            <SubmitButton className="btn btn-ghost btn-small">{i.invite_sent_at ? t('Pozvánku znovu', 'Invite again') : t('Poslat pozvánku', 'Send invitation')}</SubmitButton>
           </form>
           {final === 'yes' && !i.reconfirm && (
             <form action={sendReminder}>
               <input type="hidden" name="id" value={i.id} />
-              <button className="btn btn-ghost btn-small" type="submit">{i.reminder_sent_at ? t('Připomenout znovu', 'Remind again') : t('Poslat připomínku', 'Send reminder')}</button>
+              <SubmitButton className="btn btn-ghost btn-small">{i.reminder_sent_at ? t('Připomenout znovu', 'Remind again') : t('Poslat připomínku', 'Send reminder')}</SubmitButton>
             </form>
           )}
           {final !== 'yes' && (
             <form action={markAnswer}>
               <input type="hidden" name="id" value={i.id} />
               <input type="hidden" name="answer" value="yes" />
-              <button className="btn btn-ghost btn-small" type="submit" title={t('Když se ozval(a) telefonem nebo osobně', 'When they answered by phone or in person')}>{t('Označit: přijde', 'Mark: coming')}</button>
+              <SubmitButton className="btn btn-ghost btn-small" title={t('Když se ozval(a) telefonem nebo osobně', 'When they answered by phone or in person')}>{t('Označit: přijde', 'Mark: coming')}</SubmitButton>
             </form>
           )}
           {final !== 'no' && (
             <form action={markAnswer}>
               <input type="hidden" name="id" value={i.id} />
               <input type="hidden" name="answer" value="no" />
-              <button className="btn btn-ghost btn-small" type="submit" title={t('Když se omluvil(a) telefonem nebo osobně', 'When they cancelled by phone or in person')}>{t('Označit: nepřijde', 'Mark: not coming')}</button>
+              <SubmitButton className="btn btn-ghost btn-small" title={t('Když se omluvil(a) telefonem nebo osobně', 'When they cancelled by phone or in person')}>{t('Označit: nepřijde', 'Mark: not coming')}</SubmitButton>
             </form>
           )}
           <form action={deleteInvite} className="row-actions">
             <input type="hidden" name="id" value={i.id} />
             <input name="confirm" className="input" placeholder={t('ano', 'yes')} style={{ width: 56, minHeight: 38 }} aria-label={t('Potvrzení smazání', 'Confirm delete')} />
-            <button className="btn btn-ghost btn-small" type="submit">{t('Smazat', 'Delete')}</button>
+            <SubmitButton className="btn btn-ghost btn-small">{t('Smazat', 'Delete')}</SubmitButton>
           </form>
         </div>
       </td>
@@ -159,7 +161,7 @@ function Row({ i, t, d, tracking }: { i: Invite; tracking: boolean } & L) {
 export default async function SetkaniAdmin({ searchParams }: { searchParams: Search }) {
   const user = await requireSetkaniAdmin();
   const mail = mailSetupSummary();
-  const { ok, err } = await searchParams;
+  const { ok, err, n } = await searchParams;
   const { t, d } = await adminLang();
   const ready = await setkaniReady();
   const tracking = ready && (await trackingReady());
@@ -208,8 +210,7 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
           )}
         </PageHead>
 
-        {ok && <p className="alert alert-ok">{ok}</p>}
-        {err && <p className="alert alert-err">{err}</p>}
+        <Flash key={n} ok={ok} err={err} closeLabel={t('Zavřít', 'Close')} />
         {!isMailConfigured() && (
           <p className="alert alert-err">
             {t(
@@ -285,17 +286,17 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
               <form action={addGuests} style={{ marginTop: 14, display: 'grid', gap: 10 }}>
                 <textarea name="list" rows={6} className="input" placeholder={'Jana Nováková <jana@seznam.cz>\npetr@gmail.com, Petr Svoboda'} style={{ width: '100%', fontFamily: 'inherit' }} />
                 <div className="row-actions">
-                  <button className="btn btn-black btn-small" type="submit">{t('Přidat do seznamu', 'Add to the list')}</button>
+                  <SubmitButton className="btn btn-black btn-small">{t('Přidat do seznamu', 'Add to the list')}</SubmitButton>
                 </div>
               </form>
               <div className="row-actions" style={{ marginTop: 14 }}>
                 <form action={importGuests}>
                   <input type="hidden" name="from" value="photowalk" />
-                  <button className="btn btn-ghost btn-small" type="submit">{t('Přidat účastníky photo walku', 'Add photo walk participants')}</button>
+                  <SubmitButton className="btn btn-ghost btn-small">{t('Přidat účastníky photo walku', 'Add photo walk participants')}</SubmitButton>
                 </form>
                 <form action={importGuests}>
                   <input type="hidden" name="from" value="dotaznik" />
-                  <button className="btn btn-ghost btn-small" type="submit">{t('Přidat zájemce o setkání z dotazníků', 'Add survey respondents who want to meet')}</button>
+                  <SubmitButton className="btn btn-ghost btn-small">{t('Přidat zájemce o setkání z dotazníků', 'Add survey respondents who want to meet')}</SubmitButton>
                 </form>
               </div>
               <p className="small muted" style={{ margin: '8px 0 0' }}>
@@ -332,18 +333,18 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
               <div className="row-actions" style={{ marginTop: 16 }}>
                 <form action={sendInvites}>
                   <input type="hidden" name="mode" value="nove" />
-                  <button className="btn btn-black btn-small" type="submit" disabled={notInvited === 0}>
+                  <SubmitButton className="btn btn-black btn-small" disabled={notInvited === 0}>
                     {t('Poslat pozvánku', 'Send invitation')}{notInvited ? ` (${notInvited})` : ''}
-                  </button>
+                  </SubmitButton>
                 </form>
                 <form action={sendInvites}>
                   <input type="hidden" name="mode" value="znovu" />
-                  <button className="btn btn-ghost btn-small" type="submit" disabled={noAnswer === 0}>
+                  <SubmitButton className="btn btn-ghost btn-small" disabled={noAnswer === 0}>
                     {t('Znovu všem bez odpovědi', 'Again to everyone without an answer')}{noAnswer ? ` (${noAnswer})` : ''}
-                  </button>
+                  </SubmitButton>
                 </form>
                 <form action={sendInviteTest}>
-                  <button className="btn btn-ghost btn-small" type="submit">{t('Ukázku na', 'Sample to')} {user.email}</button>
+                  <SubmitButton className="btn btn-ghost btn-small">{t('Ukázku na', 'Sample to')} {user.email}</SubmitButton>
                 </form>
                 <a className="btn btn-ghost btn-small" href="/setkani?t=ukazka" target="_blank" rel="noopener noreferrer">{t('Ukázka stránky', 'Sample page')}</a>
               </div>
@@ -390,18 +391,18 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
               <div className="row-actions" style={{ marginTop: 16 }}>
                 <form action={sendReminders}>
                   <input type="hidden" name="mode" value="nove" />
-                  <button className="btn btn-black btn-small" type="submit" disabled={toRemind === 0}>
+                  <SubmitButton className="btn btn-black btn-small" disabled={toRemind === 0}>
                     {t('Poslat připomínku', 'Send reminder')}{toRemind ? ` (${toRemind})` : ''}
-                  </button>
+                  </SubmitButton>
                 </form>
                 <form action={sendReminders}>
                   <input type="hidden" name="mode" value="znovu" />
-                  <button className="btn btn-ghost btn-small" type="submit" disabled={remindedNoAnswer === 0}>
+                  <SubmitButton className="btn btn-ghost btn-small" disabled={remindedNoAnswer === 0}>
                     {t('Znovu všem bez odpovědi', 'Again to everyone without an answer')}{remindedNoAnswer ? ` (${remindedNoAnswer})` : ''}
-                  </button>
+                  </SubmitButton>
                 </form>
                 <form action={sendReminderTest}>
-                  <button className="btn btn-ghost btn-small" type="submit">{t('Ukázku na', 'Sample to')} {user.email}</button>
+                  <SubmitButton className="btn btn-ghost btn-small">{t('Ukázku na', 'Sample to')} {user.email}</SubmitButton>
                 </form>
                 <a className="btn btn-ghost btn-small" href="/setkani/pripominka?t=ukazka" target="_blank" rel="noopener noreferrer">{t('Ukázka stránky', 'Sample page')}</a>
               </div>

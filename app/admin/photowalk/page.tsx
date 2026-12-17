@@ -20,6 +20,8 @@ import {
   sendThanksTest,
   setSignupStatus,
 } from './actions';
+import SubmitButton from '@/components/SubmitButton';
+import Flash from '@/components/admin/Flash';
 
 export const dynamic = 'force-dynamic';
 // Sending the reminder to everyone goes one e-mail at a time over SMTP.
@@ -29,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('Photo walk: přihlášky', 'Photo walk: sign-ups'), robots: { index: false, follow: false } };
 }
 
-type Search = Promise<{ ok?: string; err?: string }>;
+type Search = Promise<{ ok?: string; err?: string; n?: string }>;
 
 type L = { t: T; d: AdminDates };
 
@@ -99,41 +101,41 @@ function Row({ s, full, attendance, t, d }: { s: Signup; full: boolean; attendan
           {s.status !== 'confirmed' && (
             <form action={confirmSignup}>
               <input type="hidden" name="id" value={s.id} />
-              <button className="btn btn-black btn-small" type="submit" disabled={full} title={full ? t('Kapacita je plná', 'Capacity is full') : undefined}>
+              <SubmitButton className="btn btn-black btn-small" disabled={full} title={full ? t('Kapacita je plná', 'Capacity is full') : undefined}>
                 {t('Potvrdit místo', 'Confirm place')}
-              </button>
+              </SubmitButton>
             </form>
           )}
           {attendance && s.status === 'confirmed' && s.attendance !== 'yes' && (
             <form action={sendReminder}>
               <input type="hidden" name="id" value={s.id} />
-              <button className="btn btn-ghost btn-small" type="submit">{s.reminder_sent_at ? t('Připomenout znovu', 'Remind again') : t('Poslat připomínku', 'Send reminder')}</button>
+              <SubmitButton className="btn btn-ghost btn-small">{s.reminder_sent_at ? t('Připomenout znovu', 'Remind again') : t('Poslat připomínku', 'Send reminder')}</SubmitButton>
             </form>
           )}
           {s.status === 'confirmed' && (
             <form action={resendConfirmation}>
               <input type="hidden" name="id" value={s.id} />
-              <button className="btn btn-ghost btn-small" type="submit">{t('Poslat e-mail znovu', 'Resend e-mail')}</button>
+              <SubmitButton className="btn btn-ghost btn-small">{t('Poslat e-mail znovu', 'Resend e-mail')}</SubmitButton>
             </form>
           )}
           {s.status !== 'pending' && (
             <form action={setSignupStatus}>
               <input type="hidden" name="id" value={s.id} />
               <input type="hidden" name="status" value="pending" />
-              <button className="btn btn-ghost btn-small" type="submit">{s.status === 'confirmed' ? t('Uvolnit místo', 'Free the place') : t('Vrátit mezi čekající', 'Back to waiting')}</button>
+              <SubmitButton className="btn btn-ghost btn-small">{s.status === 'confirmed' ? t('Uvolnit místo', 'Free the place') : t('Vrátit mezi čekající', 'Back to waiting')}</SubmitButton>
             </form>
           )}
           {s.status === 'pending' && (
             <form action={setSignupStatus}>
               <input type="hidden" name="id" value={s.id} />
               <input type="hidden" name="status" value="declined" />
-              <button className="btn btn-ghost btn-small" type="submit">{t('Odmítnout', 'Decline')}</button>
+              <SubmitButton className="btn btn-ghost btn-small">{t('Odmítnout', 'Decline')}</SubmitButton>
             </form>
           )}
           <form action={deleteSignup} className="row-actions">
             <input type="hidden" name="id" value={s.id} />
             <input name="confirm" className="input" placeholder={t('ano', 'yes')} style={{ width: 56, minHeight: 38 }} aria-label={t('Potvrzení smazání', 'Confirm delete')} />
-            <button className="btn btn-ghost btn-small" type="submit">{t('Smazat', 'Delete')}</button>
+            <SubmitButton className="btn btn-ghost btn-small">{t('Smazat', 'Delete')}</SubmitButton>
           </form>
         </div>
       </td>
@@ -170,7 +172,7 @@ function Table({ title, rows, full, empty, attendance = false, t, d }: { title: 
 export default async function PhotoWalkAdmin({ searchParams }: { searchParams: Search }) {
   const user = await requirePhotowalkAdmin();
   const mail = mailSetupSummary();
-  const { ok, err } = await searchParams;
+  const { ok, err, n } = await searchParams;
   const { t, d } = await adminLang();
   const all = await listSignups();
   const confirmed = all.filter((s) => s.status === 'confirmed');
@@ -210,8 +212,7 @@ export default async function PhotoWalkAdmin({ searchParams }: { searchParams: S
           )}
         </PageHead>
 
-        {ok && <p className="alert alert-ok">{ok}</p>}
-        {err && <p className="alert alert-err">{err}</p>}
+        <Flash key={n} ok={ok} err={err} closeLabel={t('Zavřít', 'Close')} />
         {!isMailConfigured() && (
           <p className="alert alert-err">
             {t(
@@ -227,7 +228,7 @@ export default async function PhotoWalkAdmin({ searchParams }: { searchParams: S
             {mail.passLength ? t('nastavené', 'set') : <strong>{t('chybí', 'missing')}</strong>} | {t('odesílatel', 'sender')} <code>{mail.from}</code>
           </p>
           <form action={sendTestEmail}>
-            <button className="btn btn-ghost btn-small" type="submit">{t('Poslat testovací e-mail na', 'Send a test e-mail to')} {user.email}</button>
+            <SubmitButton className="btn btn-ghost btn-small">{t('Poslat testovací e-mail na', 'Send a test e-mail to')} {user.email}</SubmitButton>
           </form>
         </div>
 
@@ -271,10 +272,10 @@ export default async function PhotoWalkAdmin({ searchParams }: { searchParams: S
                   <input name="valid" placeholder="31. 12. 2026" />
                 </label>
                 <div className="row-actions">
-                  <button className="btn btn-black btn-small" type="submit" formAction={sendThanks} disabled={toThank === 0}>
+                  <SubmitButton className="btn btn-black btn-small" formAction={sendThanks} disabled={toThank === 0}>
                     {t('Poslat poděkování', 'Send thank-you')}{toThank ? ` (${toThank})` : ''}
-                  </button>
-                  <button className="btn btn-ghost btn-small" type="submit" formAction={sendThanksTest}>{t('Ukázku na', 'Sample to')} {user.email}</button>
+                  </SubmitButton>
+                  <SubmitButton className="btn btn-ghost btn-small" formAction={sendThanksTest}>{t('Ukázku na', 'Sample to')} {user.email}</SubmitButton>
                 </div>
               </form>
             </div>
@@ -311,18 +312,18 @@ export default async function PhotoWalkAdmin({ searchParams }: { searchParams: S
             <div className="row-actions" style={{ marginTop: 18 }}>
               <form action={sendReminders}>
                 <input type="hidden" name="mode" value="nove" />
-                <button className="btn btn-black btn-small" type="submit" disabled={notReminded === 0}>
+                <SubmitButton className="btn btn-black btn-small" disabled={notReminded === 0}>
                   {t('Poslat připomínku', 'Send reminder')}{notReminded ? ` (${notReminded})` : ''}
-                </button>
+                </SubmitButton>
               </form>
               <form action={sendReminders}>
                 <input type="hidden" name="mode" value="znovu" />
-                <button className="btn btn-ghost btn-small" type="submit" disabled={noAnswer.length === 0}>
+                <SubmitButton className="btn btn-ghost btn-small" disabled={noAnswer.length === 0}>
                   {t('Připomenout znovu všem bez odpovědi', 'Remind everyone without an answer again')}{noAnswer.length ? ` (${noAnswer.length})` : ''}
-                </button>
+                </SubmitButton>
               </form>
               <form action={sendReminderTest}>
-                <button className="btn btn-ghost btn-small" type="submit">{t('Ukázku připomínky na', 'Sample reminder to')} {user.email}</button>
+                <SubmitButton className="btn btn-ghost btn-small">{t('Ukázku připomínky na', 'Sample reminder to')} {user.email}</SubmitButton>
               </form>
               <a className="btn btn-ghost btn-small" href="/photowalk/potvrzeni?t=ukazka" target="_blank" rel="noopener noreferrer">{t('Ukázka stránky', 'Sample page')}</a>
             </div>
