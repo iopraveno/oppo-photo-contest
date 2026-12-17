@@ -5,6 +5,7 @@ import { listResponses, sourceLabel, versionByExport } from '@/lib/survey-data';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { PHOTOWALK } from '@/lib/config';
 import { finalAnswer, listInvites } from '@/lib/setkani';
+import { listNdas } from '@/lib/nda/store';
 import { LANG_COOKIE, translator } from '@/lib/admin-lang';
 import { localizeDef } from '@/lib/survey-en';
 
@@ -110,13 +111,15 @@ export async function GET(request: NextRequest) {
     ]);
   } else if (type === 'setkani') {
     const ans = (a: string | null) => (a === 'yes' ? t('prijde', 'coming') : a === 'no' ? t('neprijde', 'not coming') : '');
+    const ndas = await listNdas();
     body = csv([
       lang === 'en'
-        ? ['name', 'email', 'source', 'invite_sent', 'invite_answer', 'invite_answer_at', 'reminder_sent', 'reminder_answer', 'reminder_answer_at', 'current', 'invite_opened', 'invite_page_opened', 'reminder_opened', 'reminder_page_opened', 'SETKANI_TOKEN']
-        : ['jmeno', 'email', 'zdroj', 'pozvanka_odeslana', 'odpoved_pozvanka', 'odpoved_pozvanka_cas', 'pripominka_odeslana', 'odpoved_pripominka', 'odpoved_pripominka_cas', 'plati', 'pozvanka_otevrena', 'pozvanka_stranka', 'pripominka_otevrena', 'pripominka_stranka', 'SETKANI_TOKEN'],
+        ? ['name', 'email', 'source', 'invite_sent', 'invite_answer', 'invite_answer_at', 'reminder_sent', 'reminder_answer', 'reminder_answer_at', 'current', 'invite_opened', 'invite_page_opened', 'reminder_opened', 'reminder_page_opened', 'nda_signed_at', 'nda_name', 'nda_place', 'SETKANI_TOKEN']
+        : ['jmeno', 'email', 'zdroj', 'pozvanka_odeslana', 'odpoved_pozvanka', 'odpoved_pozvanka_cas', 'pripominka_odeslana', 'odpoved_pripominka', 'odpoved_pripominka_cas', 'plati', 'pozvanka_otevrena', 'pozvanka_stranka', 'pripominka_otevrena', 'pripominka_stranka', 'nda_podepsano', 'nda_jmeno', 'nda_misto', 'SETKANI_TOKEN'],
       ...(await listInvites()).map((i) => [
         i.name, i.email, i.source, i.invite_sent_at ?? '', ans(i.rsvp), i.rsvp_at ?? '', i.reminder_sent_at ?? '', ans(i.reconfirm), i.reconfirm_at ?? '', ans(finalAnswer(i)),
         i.invite_opened_at ?? '', i.invite_viewed_at ?? '', i.reminder_opened_at ?? '', i.reminder_viewed_at ?? '',
+        ndas.get(i.id)?.signed_at ?? '', ndas.get(i.id)?.name ?? '', ndas.get(i.id)?.place ?? '',
         // Personal link token.
         i.token,
       ]),

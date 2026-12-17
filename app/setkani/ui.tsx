@@ -3,6 +3,7 @@ import { BrandLogo } from '@/components/Logo';
 import { SETKANI } from '@/lib/config';
 import { dayLabel, googleCalendarUrl, SAMPLE_TOKEN, SETKANI_PATH, timeLabel, type Invite } from '@/lib/setkani';
 import SubmitButton from '@/components/SubmitButton';
+import Link from 'next/link';
 
 // Shared pieces of the two hidden pages. No contest header or footer: the pages are for invited guests only.
 
@@ -118,4 +119,29 @@ export function Closed() {
 
 export function SaveError() {
   return <p className="alert alert-err">Odpověď se nepodařilo uložit. Zkuste to prosím za chvíli znovu, nebo nám zavolejte na {SETKANI.contactPhone}.</p>;
+}
+
+/** On the "coming" page: sign the non-disclosure agreement, or download the signed copy. */
+export function NdaStatus({ token, signedAt }: { token: string; signedAt: string | null }) {
+  if (signedAt) {
+    const date = new Intl.DateTimeFormat('cs-CZ', { timeZone: 'Europe/Prague', day: 'numeric', month: 'numeric', year: 'numeric' }).format(new Date(signedAt));
+    return (
+      <div className="sk-nda-status is-done">
+        <p>
+          <strong>Dohodu o mlčenlivosti máte podepsanou</strong> ({date}).
+        </p>
+        <a href={`${SETKANI_PATH}/nda/pdf?t=${token}`}>Stáhnout PDF</a>
+      </div>
+    );
+  }
+  return (
+    <div className="sk-nda-status">
+      <p>
+        <strong>Ještě prosím podepište dohodu o mlčenlivosti.</strong> Na ukázce uvidíte prototypy, které zatím nejsou veřejné. Zabere to minutu.
+      </p>
+      <Link className="btn btn-black" href={`${SETKANI_PATH}/nda?t=${token}`}>
+        Podepsat dohodu
+      </Link>
+    </div>
+  );
 }

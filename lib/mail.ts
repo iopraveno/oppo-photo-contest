@@ -56,7 +56,7 @@ function getTransporter() {
   return transporter;
 }
 
-export type MailAttachment = { filename: string; content: string; contentType: string };
+export type MailAttachment = { filename: string; content: string | Buffer; contentType: string };
 
 export type Mail = {
   to: string | string[];

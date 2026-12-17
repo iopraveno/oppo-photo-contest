@@ -3,8 +3,9 @@ import type { ReactNode } from 'react';
 import { SETKANI } from '@/lib/config';
 import { answersOpen, atStart, emailFromLink, finalAnswer, findInviteByToken, isEmail, markSeen, onDay, SAMPLE_TOKEN, type Invite } from '@/lib/setkani';
 import { answerByEmail, answerInvite, answerOpen } from './actions';
-import { nb, Answer, BadLink, CalendarButtons, Closed, Facts, NO_PHOTOS, sampleInvite, SaveError, Shell } from './ui';
+import { nb, Answer, BadLink, CalendarButtons, Closed, Facts, NdaStatus, NO_PHOTOS, sampleInvite, SaveError, Shell } from './ui';
 import SubmitButton from '@/components/SubmitButton';
+import { ndaReady, ndaSignedAt } from '@/lib/nda/store';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,6 +41,9 @@ export default async function InvitePage({ searchParams }: { searchParams: Searc
   const sample = t === SAMPLE_TOKEN;
   const invite: Invite | null = sample ? sampleInvite(ukazka) : t ? await findInviteByToken(t) : null;
   const answer = invite ? finalAnswer(invite) : null;
+  // Coming guests see whether the non-disclosure agreement is signed (only once the NDA table exists).
+  const ndaOn = Boolean(invite && answer === 'yes' && (sample || (await ndaReady())));
+  const ndaAt = invite && ndaOn && !sample ? await ndaSignedAt(invite.id) : null;
   // First visit from the invitation, for the admin (opening the page saves no answer).
   if (invite && !sample && !invite.invite_viewed_at) await markSeen(invite.token, 'invite_viewed_at');
 
@@ -137,6 +141,7 @@ export default async function InvitePage({ searchParams }: { searchParams: Searc
           Díky. Uvidíme se {onDay()} {atStart()} ve {SETKANI.place}.{invite.reminder_sent_at ? '' : ' Pár dní předem vám ještě pošleme krátkou připomínku.'}
         </p>
         <Facts invite={invite} phone />
+        {ndaOn && invite && <NdaStatus token={invite.token} signedAt={ndaAt} />}
         <CalendarButtons />
         {SETKANI.noPhotos && <p className="small muted sk-note">{NO_PHOTOS}</p>}
         <div className="pw-rsvp-change">

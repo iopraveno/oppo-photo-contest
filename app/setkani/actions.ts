@@ -9,6 +9,7 @@ import {
 } from '@/lib/setkani';
 import { changeNotifyEmail, confirmEmail } from '@/lib/setkani-email';
 import { sendMail } from '@/lib/mail';
+import { hasSignedNda, ndaReady } from '@/lib/nda/store';
 
 type Stage = 'pozvanka' | 'pripominka';
 
@@ -16,6 +17,11 @@ const pageOf = (stage: Stage) => (stage === 'pozvanka' ? SETKANI_PATH : `${SETKA
 
 function back(stage: Stage, params: Record<string, string>): never {
   redirect(`${pageOf(stage)}?${new URLSearchParams(params).toString()}`);
+}
+
+/** After a yes the guest goes straight on to sign the non-disclosure agreement, unless they already have. */
+async function needsNda(inviteId: string) {
+  return (await ndaReady()) && !(await hasSignedNda(inviteId));
 }
 
 function notifyList() {
@@ -28,7 +34,10 @@ async function answer(formData: FormData, stage: Stage) {
   const value: Answer = formData.get('answer') === 'no' ? 'no' : 'yes';
 
   // The sample from the admin's test e-mail shows the next state without saving anything.
-  if (token === SAMPLE_TOKEN) back(stage, { t: token, ukazka: value });
+  if (token === SAMPLE_TOKEN) {
+    if (value === 'yes') redirect(`${SETKANI_PATH}/nda?t=${SAMPLE_TOKEN}`);
+    back(stage, { t: token, ukazka: value });
+  }
 
   const invite = await findInviteByToken(token);
   if (!invite || !answersOpen()) back(stage, { t: token });
@@ -44,7 +53,7 @@ async function answer(formData: FormData, stage: Stage) {
 
   // Guests from the shared Brevo link have no e-mail with their personal link yet: send it when they switch to yes here.
   if (stage === 'pozvanka' && invite.source === 'odkaz' && value === 'yes' && before !== 'yes') {
-    const res = await sendMail({ ...confirmEmail(invite.token), to: invite.email });
+    const res = await sendMail({ ...confirmEmail(invite.token, { nda: await needsNda(invite.id) }), to: invite.email });
     if (!res.ok) console.error('setkani confirmation e-mail failed:', res.error);
   }
 
@@ -56,6 +65,7 @@ async function answer(formData: FormData, stage: Stage) {
   }
 
   revalidatePath('/admin/setkani');
+  if (value === 'yes' && (await needsNda(invite.id))) redirect(`${SETKANI_PATH}/nda?t=${invite.token}`);
   back(stage, { t: token });
 }
 
@@ -105,7 +115,7 @@ async function saveOpenAnswer(name: string, email: string, value: Answer, retry:
 
   // A yes gets the details and the personal link by e-mail (only once, not again for the same answer).
   if (value === 'yes' && before !== 'yes') {
-    const res = await sendMail({ ...confirmEmail(saved.token), to: saved.email });
+    const res = await sendMail({ ...confirmEmail(saved.token, { nda: await needsNda(saved.id) }), to: saved.email });
     if (!res.ok) console.error('setkani confirmation e-mail failed:', res.error);
   }
 
@@ -117,6 +127,7 @@ async function saveOpenAnswer(name: string, email: string, value: Answer, retry:
   }
 
   revalidatePath('/admin/setkani');
+  if (value === 'yes' && (await needsNda(saved.id))) redirect(`${SETKANI_PATH}/nda?t=${saved.token}`);
   redirect(`${SETKANI_PATH}?t=${saved.token}`);
 }
 

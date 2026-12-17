@@ -5,6 +5,8 @@ import PageHead from '@/components/admin/PageHead';
 import { SETKANI } from '@/lib/config';
 import { atStart, finalAnswer, listInvites, SAMPLE_TOKEN, setkaniReady, trackingReady, type Answer, type Invite } from '@/lib/setkani';
 import { inviteEmail, reminderEmail } from '@/lib/setkani-email';
+import { listNdas, ndaReady, type NdaSummary } from '@/lib/nda/store';
+import { NDA } from '@/lib/nda/text';
 import { adminLang } from '@/lib/admin-lang-server';
 import type { AdminDates, T } from '@/lib/admin-lang';
 import { isMailConfigured, mailSetupSummary } from '@/lib/mail';
@@ -18,6 +20,9 @@ import {
   sendInviteTest,
   sendReminder,
   sendReminders,
+  sendNdaRequest,
+  sendNdaRequests,
+  sendNdaRequestTest,
   sendReminderTest,
 } from './actions';
 import SubmitButton from '@/components/SubmitButton';
@@ -59,6 +64,22 @@ create index if not exists setkani_invites_event_idx on public.setkani_invites (
 alter table public.setkani_invites enable row level security;
 revoke all on public.setkani_invites from anon, authenticated;`;
 
+const NDA_SQL = `create table if not exists public.setkani_nda (
+  invite_id   uuid primary key references public.setkani_invites(id) on delete cascade,
+  name        text not null,
+  email       text not null,
+  place       text not null,
+  signature   text not null,
+  signed_at   timestamptz not null default now(),
+  ip          text,
+  user_agent  text,
+  doc_version text not null,
+  doc_hash    text not null
+);
+
+alter table public.setkani_nda enable row level security;
+revoke all on public.setkani_nda from anon, authenticated;`;
+
 const TRACKING_SQL = `alter table public.setkani_invites
   add column if not exists invite_opened_at   timestamptz,
   add column if not exists invite_viewed_at   timestamptz,
@@ -90,7 +111,7 @@ function AnswerBadge({ value, at, empty, t, d }: { value: Answer | null; at: str
   );
 }
 
-function Row({ i, t, d, tracking }: { i: Invite; tracking: boolean } & L) {
+function Row({ i, t, d, tracking, nda, ndaOn }: { i: Invite; tracking: boolean; nda?: NdaSummary; ndaOn: boolean } & L) {
   const final = finalAnswer(i);
   // Guests from the Brevo link got no tracking image, and they obviously saw the e-mail.
   const tracked = tracking && i.source !== 'odkaz';
@@ -121,6 +142,23 @@ function Row({ i, t, d, tracking }: { i: Invite; tracking: boolean } & L) {
           <span className="att att-none">?</span>
         )}
       </td>
+      {ndaOn && (
+        <td className="small" style={{ whiteSpace: 'nowrap' }}>
+          {nda ? (
+            <>
+              <span className="att att-yes">{t('Podepsáno', 'Signed')}</span>
+              <br />
+              <span className="muted">{d.stamp(nda.signed_at)}</span>
+              <br />
+              <a href={`/admin/setkani/nda?id=${i.id}`} target="_blank" rel="noopener noreferrer">PDF</a>
+            </>
+          ) : final === 'yes' ? (
+            <span style={{ color: '#b4472a' }}>{t('nepodepsáno', 'not signed')}</span>
+          ) : (
+            <span className="muted">-</span>
+          )}
+        </td>
+      )}
       <td>
         <div className="row-actions">
           <form action={sendInvite}>
@@ -131,6 +169,12 @@ function Row({ i, t, d, tracking }: { i: Invite; tracking: boolean } & L) {
             <form action={sendReminder}>
               <input type="hidden" name="id" value={i.id} />
               <SubmitButton className="btn btn-ghost btn-small">{i.reminder_sent_at ? t('Připomenout znovu', 'Remind again') : t('Poslat připomínku', 'Send reminder')}</SubmitButton>
+            </form>
+          )}
+          {ndaOn && final === 'yes' && !nda && (
+            <form action={sendNdaRequest}>
+              <input type="hidden" name="id" value={i.id} />
+              <SubmitButton className="btn btn-ghost btn-small">{t('Poslat odkaz na NDA', 'Send NDA link')}</SubmitButton>
             </form>
           )}
           {final !== 'yes' && (
@@ -165,11 +209,15 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
   const { t, d } = await adminLang();
   const ready = await setkaniReady();
   const tracking = ready && (await trackingReady());
+  const ndaOn = ready && (await ndaReady());
+  const ndas = ndaOn ? await listNdas() : new Map<string, NdaSummary>();
   const all = ready ? await listInvites() : [];
 
   const notInvited = all.filter((i) => !i.invite_sent_at).length;
   const invited = all.filter((i) => i.invite_sent_at);
   const coming = all.filter((i) => finalAnswer(i) === 'yes');
+  const ndaSigned = coming.filter((i) => ndas.has(i.id)).length;
+  const ndaMissing = ndaOn ? coming.length - ndaSigned : 0;
   const notComing = all.filter((i) => finalAnswer(i) === 'no').length;
   const noAnswer = invited.filter((i) => !finalAnswer(i)).length;
   const toRemind = coming.filter((i) => !i.reminder_sent_at && !i.reconfirm).length;
@@ -408,6 +456,53 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
               </div>
             </div>
 
+            <div className="card">
+              <h2 style={{ fontSize: 22, marginBottom: 8 }}>{t('4. Dohoda o mlčenlivosti (NDA)', '4. Non-disclosure agreement (NDA)')}</h2>
+              <p className="small muted" style={{ maxWidth: '62em', margin: 0 }}>
+                {t(
+                  'Kdo potvrdí účast, toho web hned pošle podepsat dohodu: doplní jméno a místo, přečte si ji a podepíše se prstem nebo myší. Podepsané PDF hned dostane e-mailem host i adresy ze SETKANI_NOTIFY_EMAILS a tady si ho stáhneš u každého hosta. Kdo nepodepíše online, podepíše vytištěnou dohodu u vstupu.',
+                  'Whoever confirms is sent straight on to sign the agreement: they add their name and place, read it and sign with a finger or a mouse. The signed PDF goes by e-mail to the guest and to the addresses in SETKANI_NOTIFY_EMAILS, and you can download it here for each guest. Anyone who does not sign online signs a printed copy at the door.',
+                )}
+              </p>
+              {!ndaOn ? (
+                <div className="alert alert-info" style={{ marginTop: 16 }}>
+                  {t(
+                    'Pro podpis dohody je potřeba jednou spustit v Supabase (SQL Editor → New query) tenhle kód. Je i v repu jako supabase/setkani-nda.sql. Do té doby hosté po potvrzení účasti na podpis nepřejdou.',
+                    'To sign the agreement, run this once in Supabase (SQL Editor → New query). It is also in the repo as supabase/setkani-nda.sql. Until then guests are not sent on to sign after confirming.',
+                  )}
+                  <pre className="pw-sql">{NDA_SQL}</pre>
+                </div>
+              ) : (
+                <div className="stats" style={{ marginTop: 18 }}>
+                  <div className="stat"><div className="stat-num">{ndaSigned} / {coming.length}</div><div className="muted">{t('podepsalo z těch, kdo přijdou', 'signed, of those coming')}</div></div>
+                  <div className="stat"><div className="stat-num">{ndaMissing}</div><div className="muted">{t('ještě nepodepsalo', 'not signed yet')}</div></div>
+                </div>
+              )}
+              {!NDA.company.signatory && (
+                <p className="small" style={{ margin: '12px 0 0', color: '#b4472a' }}>
+                  {t(
+                    'V lib/nda/text.ts chybí, kdo podepisuje za JSwin (jméno a funkce). Do té doby je podpis za OPPO v PDF prázdný.',
+                    'lib/nda/text.ts does not say who signs for JSwin (name and role). Until it does, the OPPO signature in the PDF is blank.',
+                  )}
+                </p>
+              )}
+              <div className="row-actions" style={{ marginTop: 16 }}>
+                <form action={sendNdaRequests}>
+                  <SubmitButton className="btn btn-black btn-small" disabled={!ndaOn || ndaMissing === 0}>
+                    {t('Poslat žádost o podpis', 'Send signing request')}{ndaMissing ? ` (${ndaMissing})` : ''}
+                  </SubmitButton>
+                </form>
+                <form action={sendNdaRequestTest}>
+                  <SubmitButton className="btn btn-ghost btn-small">{t('Ukázku na', 'Sample to')} {user.email}</SubmitButton>
+                </form>
+                <a className="btn btn-ghost btn-small" href="/setkani/nda?t=ukazka" target="_blank" rel="noopener noreferrer">{t('Ukázka stránky', 'Sample page')}</a>
+                <a className="btn btn-ghost btn-small" href="/admin/setkani/nda?tisk=1" target="_blank" rel="noopener noreferrer">
+                  {t('Vytisknout nepodepsané', 'Print unsigned')}{ndaMissing ? ` (${ndaMissing})` : ''}
+                </a>
+                <a className="btn btn-ghost btn-small" href="/admin/setkani/nda?prazdna=1" target="_blank" rel="noopener noreferrer">{t('Prázdná dohoda', 'Blank agreement')}</a>
+              </div>
+            </div>
+
             <div className="card" style={{ overflowX: 'auto' }}>
               <h2 style={{ fontSize: 22, marginBottom: 12 }}>{t('Seznam hostů', 'Guest list')} ({all.length})</h2>
               {all.length === 0 ? (
@@ -422,10 +517,15 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
                       <th>{t('Připomínka', 'Reminder')}</th>
                       <th>{t('Odpověď', 'Answer')}</th>
                       <th>{t('Teď platí', 'Current')}</th>
+                      {ndaOn && <th>NDA</th>}
                       <th>{t('Akce', 'Actions')}</th>
                     </tr>
                   </thead>
-                  <tbody>{all.map((i) => <Row key={i.id} i={i} t={t} d={d} tracking={tracking} />)}</tbody>
+                  <tbody>
+                    {all.map((i) => (
+                      <Row key={i.id} i={i} t={t} d={d} tracking={tracking} nda={ndas.get(i.id)} ndaOn={ndaOn} />
+                    ))}
+                  </tbody>
                 </table>
               )}
             </div>

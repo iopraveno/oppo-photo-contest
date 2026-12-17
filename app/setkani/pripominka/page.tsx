@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 import { SETKANI } from '@/lib/config';
 import { answersOpen, atStart, dayLabel, finalAnswer, findInviteByToken, markSeen, onDay, onWeekday, SAMPLE_TOKEN, type Invite } from '@/lib/setkani';
 import { answerReminder } from '../actions';
-import { nb, Answer, BadLink, CalendarButtons, Closed, Facts, NO_PHOTOS, sampleInvite, SaveError, Shell } from '../ui';
+import { nb, Answer, BadLink, CalendarButtons, Closed, Facts, NdaStatus, NO_PHOTOS, sampleInvite, SaveError, Shell } from '../ui';
+import { ndaReady, ndaSignedAt } from '@/lib/nda/store';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +23,9 @@ export default async function ReminderPage({ searchParams }: { searchParams: Sea
   const sample = t === SAMPLE_TOKEN;
   const invite: Invite | null = sample ? sampleInvite(ukazka) : await findInviteByToken(t);
   const answer = invite ? finalAnswer(invite) : null;
+  // Coming guests see whether the non-disclosure agreement is signed (only once the NDA table exists).
+  const ndaOn = Boolean(invite && answer === 'yes' && (sample || (await ndaReady())));
+  const ndaAt = invite && ndaOn && !sample ? await ndaSignedAt(invite.id) : null;
   // First visit from the reminder, for the admin.
   if (invite && !sample && !invite.reminder_viewed_at) await markSeen(invite.token, 'reminder_viewed_at');
   const weekday = dayLabel().split(' ')[0];
@@ -43,6 +47,7 @@ export default async function ReminderPage({ searchParams }: { searchParams: Sea
           Máte potvrzeno. Sraz {atStart()} ve {SETKANI.place}, {SETKANI.address}. S sebou nic nepotřebujete, všechno bude na místě.
         </p>
         <Facts invite={invite} phone />
+        {ndaOn && invite && <NdaStatus token={invite.token} signedAt={ndaAt} />}
         <CalendarButtons />
         {SETKANI.noPhotos && <p className="small muted sk-note">{NO_PHOTOS}</p>}
         <div className="pw-rsvp-change">

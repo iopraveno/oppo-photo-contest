@@ -1,6 +1,9 @@
 import 'server-only';
 import { ORGANIZER, SETKANI, SITE_URL } from './config';
-import { atStart, dayLabel, dayLabelCap, googleCalendarUrl, inviteUrl, onDay, onWeekday, pixelUrl, reminderUrl, SETKANI_URL, timeLabel, type Invite } from './setkani';
+import { NDA } from './nda/text';
+import {
+  atStart, dayLabel, dayLabelCap, googleCalendarUrl, inviteUrl, ndaPdfUrl, ndaUrl, onDay, onWeekday, pixelUrl, reminderUrl, SETKANI_URL, timeLabel, type Invite,
+} from './setkani';
 import type { Mail } from './mail';
 
 // Table-based HTML so it renders the same in Gmail, Outlook and Apple Mail. Same look as the photo walk e-mails.
@@ -148,8 +151,9 @@ Odhlásit odběr: {{ unsubscribe }}` : text,
 }
 
 /** Right after someone says yes through the form behind the shared link: the details and their own link to change the answer. */
-export function confirmEmail(token: string): Mail {
+export function confirmEmail(token: string, opts: { nda?: boolean } = {}): Mail {
   const change = inviteUrl(token, 'ne');
+  const nda = opts.nda ? ndaUrl(token) : '';
   const intro = `díky, že přijdete. ${onDay().replace(/^./, (c) => c.toUpperCase())} ${atStart()} vám ve ${SETKANI.place} ukážeme dvě novinky, které zatím nejsou na trhu. Pár dní předem vám ještě pošleme krátkou připomínku.`;
   const body = `
     ${h1('Počítáme s vámi')}
@@ -160,8 +164,10 @@ export function confirmEmail(token: string): Mail {
       ['Kde', where()],
       phoneRow('kdybyste nestíhali nebo nás nemohli najít, stačí zavolat nebo napsat'),
     ])}
+    ${nda ? p(`Na ukázce uvidíte prototypy, které zatím nejsou veřejné. Proto vás ještě prosíme o podpis krátké <strong>dohody o mlčenlivosti</strong>. Zabere to minutu: doplníte jméno a podepíšete se prstem nebo myší.`, 26) : ''}
     <div style="padding-top:26px;">
-      ${button(googleCalendarUrl(), 'Přidat do kalendáře', true)}
+      ${nda ? button(nda, 'Podepsat dohodu', true) : ''}
+      ${button(googleCalendarUrl(), 'Přidat do kalendáře', !nda)}
     </div>
     ${muted(`Plány se změnily? <a href="${change}" target="_blank" style="color:#141414;text-decoration:underline;">Dejte nám vědět tady</a>, stačí jedno klepnutí.`, 6)}
     ${SETKANI.noPhotos ? muted(noPhotosText, 24) : ''}
@@ -177,6 +183,7 @@ export function confirmEmail(token: string): Mail {
     `Mapa: ${SETKANI.mapsUrl}`,
     `Telefon: ${SETKANI.contactPhone}`,
     '',
+    ...(nda ? ['Na ukázce uvidíte prototypy, které zatím nejsou veřejné. Proto vás ještě prosíme o podpis krátké dohody o mlčenlivosti:', nda, ''] : []),
     `Přidat do kalendáře: ${googleCalendarUrl()}`,
     `Plány se změnily? Dejte nám vědět tady: ${change}`,
     ...(SETKANI.noPhotos ? ['', noPhotosText] : []),
@@ -198,8 +205,11 @@ export function confirmEmail(token: string): Mail {
 }
 
 /** A few days before: confirm once more, so we know how many people to expect. */
-export function reminderEmail(token: string): Mail {
+export function reminderEmail(token: string, opts: { nda?: boolean } = {}): Mail {
   const yes = reminderUrl(token, 'ano');
+  const ndaLine = opts.nda
+    ? `Ještě od vás nemáme podepsanou dohodu o mlčenlivosti. <a href="${ndaUrl(token)}" target="_blank" style="color:#141414;text-decoration:underline;">Podepíšete ji tady</a> za minutu, nebo na místě u vstupu.`
+    : '';
   const no = reminderUrl(token, 'ne');
   const lead = `díky, že jste potvrdili účast na uzavřené ukázce novinek OPPO. Už ${onDay()} ${atStart()} vám je ukážeme. Dejte nám prosím ještě jednou vědět, jestli to platí, ať víme, s kolika lidmi počítat.`;
   const body = `
@@ -211,6 +221,7 @@ export function reminderEmail(token: string): Mail {
       ${button(no, 'Nakonec nemůžu', false)}
     </div>
     ${muted('Tlačítko otevře stránku, kde odpověď jedním klepnutím potvrdíte. Kdyby se vám plány změnily, odpověď tam jde upravit.', 6)}
+    ${ndaLine ? p(ndaLine, 22) : ''}
     ${details([
       ['Kdy', `${when()}<br><span style="color:#5F5A53;">sraz ${atStart()}, začínáme včas</span>`],
       ['Kde', where()],
@@ -227,6 +238,7 @@ export function reminderEmail(token: string): Mail {
     `Ano, přijdu: ${yes}`,
     `Nakonec nemůžu: ${no}`,
     '',
+    ...(opts.nda ? [`Ještě od vás nemáme podepsanou dohodu o mlčenlivosti. Podepíšete ji tady: ${ndaUrl(token)}`, ''] : []),
     `Kdy: ${when()} (sraz ${atStart()})`,
     `Kde: ${SETKANI.place}, ${SETKANI.address} (${SETKANI.transport})`,
     `Mapa: ${SETKANI.mapsUrl}`,
@@ -275,3 +287,104 @@ export function changeNotifyEmail(
   };
 }
 
+/** Asks a guest who is coming to sign the non-disclosure agreement before the event. */
+export function ndaRequestEmail(token: string): Mail {
+  const url = ndaUrl(token);
+  const lead = `díky, že ${onDay()} ${atStart()} přijdete na uzavřenou ukázku novinek OPPO. Uvidíte na ní prototypy, které zatím nejsou veřejné, a proto vás předem prosíme o podpis krátké dohody o mlčenlivosti.`;
+  const how = 'Zabere to minutu: doplníte jméno, přečtete si dohodu a podepíšete se prstem nebo myší. Podepsanou kopii vám hned pošleme e-mailem.';
+  const body = `
+    ${h1('Ještě jeden podpis')}
+    ${p('Dobrý den,', 22)}
+    ${p(lead)}
+    ${p(how)}
+    <div style="padding-top:26px;">
+      ${button(url, 'Podepsat dohodu', true)}
+    </div>
+    ${muted('Dohoda vám nebrání o ukázce mluvit. Říká hlavně, co můžete sdílet hned a co až po oficiálním představení. Kdo ji nestihne podepsat online, podepíše ji u vstupu.', 6)}
+    ${details([
+      ['Kdy', `${when()}<br><span style="color:#5F5A53;">sraz ${atStart()}, začínáme včas</span>`],
+      ['Kde', where()],
+      phoneRow('kdybyste nestíhali nebo nás nemohli najít, stačí zavolat nebo napsat'),
+    ])}
+    ${p('Těšíme se,<br><strong>tým OPPO Česko</strong>', 24)}`;
+  const text = [
+    'Ještě jeden podpis',
+    '',
+    'Dobrý den,',
+    lead,
+    how,
+    '',
+    `Podepsat dohodu: ${url}`,
+    '',
+    'Kdo ji nestihne podepsat online, podepíše ji u vstupu.',
+    '',
+    `Kdy: ${when()} (sraz ${atStart()})`,
+    `Kde: ${SETKANI.place}, ${SETKANI.address} (${SETKANI.transport})`,
+    `Telefon: ${SETKANI.contactPhone}`,
+    '',
+    'Těšíme se,',
+    'tým OPPO Česko',
+  ].join('\n');
+  return {
+    to: '',
+    subject: 'Před nedělí: podepište prosím dohodu o mlčenlivosti',
+    html: layout({
+      preheader: 'Minuta práce: jméno, podpis prstem nebo myší a máte hotovo.',
+      title: 'Dohoda o mlčenlivosti k ukázce novinek OPPO',
+      headline: 'Dohoda<br>o mlčenlivosti.',
+      body,
+    }),
+    text,
+  };
+}
+
+/** Right after signing: the signed copy goes as an attachment (added by the caller), with a link to download it again. */
+export function ndaSignedEmail(token: string): Mail {
+  const pdf = ndaPdfUrl(token);
+  const body = `
+    ${h1('Dohoda je podepsaná')}
+    ${p('Dobrý den,', 22)}
+    ${p(`děkujeme za podpis. V příloze je podepsaná dohoda o mlčenlivosti k uzavřené ukázce novinek OPPO, uložte si ji prosím. Stáhnout si ji můžete i <a href="${pdf}" target="_blank" style="color:#141414;text-decoration:underline;">tady</a>.`)}
+    ${details([
+      ['Kdy', `${when()}<br><span style="color:#5F5A53;">sraz ${atStart()}, začínáme včas</span>`],
+      ['Kde', where()],
+      phoneRow('kdybyste nestíhali nebo nás nemohli najít, stačí zavolat nebo napsat'),
+    ])}
+    ${muted(`Kdybyste si nebyli jistí, co o ukázce smíte sdílet, napište nám na ${NDA.questionsEmail}.`, 24)}
+    ${p('Těšíme se,<br><strong>tým OPPO Česko</strong>', 24)}`;
+  const text = [
+    'Dohoda je podepsaná',
+    '',
+    'Dobrý den,',
+    'děkujeme za podpis. V příloze je podepsaná dohoda o mlčenlivosti k uzavřené ukázce novinek OPPO, uložte si ji prosím.',
+    `Stáhnout si ji můžete i tady: ${pdf}`,
+    '',
+    `Kdy: ${when()} (sraz ${atStart()})`,
+    `Kde: ${SETKANI.place}, ${SETKANI.address} (${SETKANI.transport})`,
+    `Telefon: ${SETKANI.contactPhone}`,
+    '',
+    'Těšíme se,',
+    'tým OPPO Česko',
+  ].join('\n');
+  return {
+    to: '',
+    subject: 'Podepsaná dohoda o mlčenlivosti: ukázka novinek OPPO',
+    html: layout({ preheader: 'Podepsaná dohoda je v příloze.', title: 'Podepsaná dohoda o mlčenlivosti', headline: 'Díky,<br>máte hotovo.', body }),
+    text,
+  };
+}
+
+/** Copy for the team: who signed, with the PDF attached by the caller. */
+export function ndaTeamEmail(i: { name: string; email: string }, signed: number, coming: number): Mail {
+  const lines = [
+    `${i.name} (${i.email}) podepsal(a) dohodu o mlčenlivosti. PDF je v příloze.`,
+    `Podepsáno: ${signed} z ${coming}, kdo má přijít.`,
+    `Přehled: ${SITE_URL}/admin/setkani`,
+  ];
+  return {
+    to: '',
+    subject: `NDA podepsáno: ${i.name}`,
+    html: `<div style="${F}font-size:15px;line-height:24px;color:#141414;">${lines.map((l) => esc(l)).join('<br>')}</div>`,
+    text: lines.join('\n'),
+  };
+}

@@ -95,6 +95,10 @@ export async function markSeen(token: string, column: Seen) {
   if (error) console.warn(`setkani ${column} not saved (is supabase/setkani-sledovani.sql applied?):`, error.message);
 }
 
+/** Signing page of the non-disclosure agreement, and the signed copy as a PDF. */
+export const ndaUrl = (token: string) => `${SETKANI_URL}/nda?t=${encodeURIComponent(token)}`;
+export const ndaPdfUrl = (token: string) => `${SETKANI_URL}/nda/pdf?t=${encodeURIComponent(token)}`;
+
 /** Address of the tracking image in an e-mail. */
 export const pixelUrl = (token: string, kind: 'pozvanka' | 'pripominka') => `${SETKANI_URL}/otevreno.gif?t=${encodeURIComponent(token)}&k=${kind}`;
 

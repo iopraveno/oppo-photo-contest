@@ -18,7 +18,8 @@ import {
   type Invite,
   type InviteSource,
 } from '@/lib/setkani';
-import { inviteEmail, reminderEmail } from '@/lib/setkani-email';
+import { inviteEmail, ndaRequestEmail, reminderEmail } from '@/lib/setkani-email';
+import { listNdas, ndaReady } from '@/lib/nda/store';
 import { sendMail } from '@/lib/mail';
 import { adminLang } from '@/lib/admin-lang-server';
 import { confirmsDelete, type T } from '@/lib/admin-lang';
@@ -190,7 +191,9 @@ export async function sendInviteTest() {
 // ---- Reminder ---------------------------------------------------------------
 
 async function sendReminderTo(i: Invite) {
-  const res = await sendMail({ ...reminderEmail(i.token), to: i.email });
+  // Guests who have not signed the NDA yet get a line with the link to sign it.
+  const nda = (await ndaReady()) && !(await listNdas()).has(i.id);
+  const res = await sendMail({ ...reminderEmail(i.token, { nda }), to: i.email });
   if (res.ok) await createAdminClient().from(TABLE).update({ reminder_sent_at: new Date().toISOString() }).eq('id', i.id);
   return res;
 }
@@ -245,13 +248,73 @@ export async function sendReminder(formData: FormData) {
 export async function sendReminderTest() {
   const user = await requireSetkaniAdmin();
   const { t } = await adminLang();
-  const mail = reminderEmail(SAMPLE_TOKEN);
+  const mail = reminderEmail(SAMPLE_TOKEN, { nda: true });
   const res = await sendMail({ ...mail, subject: `[TEST] ${mail.subject}`, to: user.email });
   if (!res.ok) back({ err: `${t('Testovací připomínku se nepodařilo odeslat', 'The test reminder could not be sent')}: ${res.error}` });
   back({
     ok: t(
       `Ukázka připomínky odešla na ${user.email}. Tlačítka v ní otevřou ukázkovou stránku, nic se neuloží.`,
       `Sample reminder sent to ${user.email}. Its buttons open a sample page, nothing is saved.`,
+    ),
+  });
+}
+
+// --- Non-disclosure agreement ---
+
+async function ensureNda(t: T) {
+  if (!(await ndaReady())) {
+    back({ err: t('Nejdřív je potřeba v Supabase spustit supabase/setkani-nda.sql (kód je níž na stránce).', 'First run supabase/setkani-nda.sql in Supabase (the code is further down the page).') });
+  }
+}
+
+/** Everyone coming who has not signed yet gets the e-mail with the link to sign. */
+export async function sendNdaRequests() {
+  await requireSetkaniAdmin();
+  const { t } = await adminLang();
+  await ensureReady(t);
+  await ensureNda(t);
+  const [invites, ndas] = await Promise.all([listInvites(), listNdas()]);
+  const targets = invites.filter((i) => finalAnswer(i) === 'yes' && !ndas.has(i.id));
+  if (targets.length === 0) back({ err: t('Všichni, kdo přijdou, už dohodu podepsali.', 'Everyone coming has already signed.') });
+
+  let sent = 0;
+  const failed: string[] = [];
+  for (const i of targets) {
+    const res = await sendMail({ ...ndaRequestEmail(i.token), to: i.email });
+    if (res.ok) sent += 1;
+    else failed.push(`${i.email} (${res.error})`);
+  }
+  if (failed.length) {
+    back({
+      err: t(
+        `Žádost o podpis odešla ${people(sent, t)}. Nepodařilo se: ${failed.join(', ')}.`,
+        `Signing request sent to ${people(sent, t)}. Failed: ${failed.join(', ')}.`,
+      ),
+    });
+  }
+  back({ ok: t(`Žádost o podpis dohody odešla ${people(sent, t)}.`, `Signing request sent to ${people(sent, t)}.`) });
+}
+
+export async function sendNdaRequest(formData: FormData) {
+  await requireSetkaniAdmin();
+  const { t } = await adminLang();
+  await ensureNda(t);
+  const invite = (await listInvites()).find((i) => i.id === String(formData.get('id') || ''));
+  if (!invite || finalAnswer(invite) !== 'yes') back({ err: t('Dohodu podepisují jen ti, kdo přijdou.', 'Only guests who are coming sign the agreement.') });
+  const res = await sendMail({ ...ndaRequestEmail(invite.token), to: invite.email });
+  if (!res.ok) back({ err: `${t('E-mail se nepodařilo odeslat', 'The e-mail could not be sent')}: ${res.error}` });
+  back({ ok: t(`Odkaz na podpis dohody odešel na ${invite.email}.`, `Signing link sent to ${invite.email}.`) });
+}
+
+export async function sendNdaRequestTest() {
+  const user = await requireSetkaniAdmin();
+  const { t } = await adminLang();
+  const res = await sendMail({ ...ndaRequestEmail(SAMPLE_TOKEN), to: user.email });
+  if (!res.ok) back({ err: `${t('Ukázku se nepodařilo odeslat', 'The sample could not be sent')}: ${res.error}` });
+  back({
+    ok: t(
+      `Ukázka žádosti o podpis odešla na ${user.email}. Tlačítko v ní otevře ukázkovou stránku, nic se neuloží.`,
+      `Sample signing request sent to ${user.email}. Its button opens a sample page, nothing is saved.`,
     ),
   });
 }
