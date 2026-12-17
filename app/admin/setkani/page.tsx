@@ -497,6 +497,11 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
                   <SubmitButton className="btn btn-ghost btn-small">{t('Ukázku na', 'Sample to')} {user.email}</SubmitButton>
                 </form>
                 <a className="btn btn-ghost btn-small" href="/setkani/nda?t=ukazka" target="_blank" rel="noopener noreferrer">{t('Ukázka stránky', 'Sample page')}</a>
+                {ndaSigned > 0 && (
+                  <a className="btn btn-ghost btn-small" href="/admin/setkani/nda?podepsane=1" target="_blank" rel="noopener noreferrer">
+                    {t('Stáhnout podepsané', 'Download signed')} ({ndaSigned})
+                  </a>
+                )}
                 <a className="btn btn-ghost btn-small" href="/admin/setkani/nda?tisk=1" target="_blank" rel="noopener noreferrer">
                   {t('Vytisknout nepodepsané', 'Print unsigned')}{ndaMissing ? ` (${ndaMissing})` : ''}
                 </a>

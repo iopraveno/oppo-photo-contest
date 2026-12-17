@@ -3,11 +3,12 @@ import { requireSetkaniAdmin } from '@/lib/auth';
 import { finalAnswer, listInvites } from '@/lib/setkani';
 import { getNda, listNdas } from '@/lib/nda/store';
 import { ndaPdf, type NdaPdfInput } from '@/lib/nda/pdf';
-import { ndaFileName, signedPdf } from '@/lib/nda/sign';
+import { ndaFileName, pdfInput, signedPdf } from '@/lib/nda/sign';
 
 // Agreements for the admin:
 //   ?id=<guest>   the signed copy (or that guest's copy to sign by hand, if not signed yet)
 //   ?tisk=1       one file with every guest who is coming and has not signed, to print for the door
+//   ?podepsane=1  one file with the signed copies of every guest who is coming
 //   ?prazdna=1    a blank copy without a name
 
 export const dynamic = 'force-dynamic';
@@ -41,6 +42,15 @@ export async function GET(request: NextRequest) {
     if (!toPrint.length) return new Response('Všichni, kdo přijdou, už dohodu podepsali.', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     const pdf = await ndaPdf(toPrint.map((i) => unsigned(i.id, i.name || ' ', i.email)));
     return pdfResponse(pdf, 'NDA-OPPO-k-podpisu.pdf');
+  }
+
+  if (q.get('podepsane')) {
+    const ndas = await listNdas();
+    const signed = invites.filter((i) => finalAnswer(i) === 'yes' && ndas.has(i.id));
+    if (!signed.length) return new Response('Zatím nikdo z těch, kdo přijdou, dohodu nepodepsal.', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    const records = (await Promise.all(signed.map((i) => getNda(i.id)))).filter((r) => r !== null);
+    records.sort((a, b) => a.name.localeCompare(b.name, 'cs'));
+    return pdfResponse(await ndaPdf(records.map(pdfInput)), 'NDA-OPPO-podepsane.pdf');
   }
 
   const id = q.get('id') || '';
