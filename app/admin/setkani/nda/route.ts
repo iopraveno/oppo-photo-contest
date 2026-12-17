@@ -13,7 +13,7 @@ import { ndaFileName, signedPdf } from '@/lib/nda/sign';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-const unsigned = (id: string, name: string, email: string): NdaPdfInput => ({ id, name, email, place: '', signedAt: null, signature: null });
+const unsigned = (id: string, name: string, email: string): NdaPdfInput => ({ id, name, birthDate: '', email, place: '', signedAt: null, signature: null });
 
 function pdfResponse(pdf: Buffer, filename: string) {
   return new Response(new Uint8Array(pdf), {

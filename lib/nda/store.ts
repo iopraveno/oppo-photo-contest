@@ -7,6 +7,7 @@ export const NDA_TABLE = 'setkani_nda';
 export type NdaRecord = {
   invite_id: string;
   name: string;
+  birth_date: string;
   email: string;
   place: string;
   signature: string;
@@ -40,7 +41,7 @@ export async function listNdas(): Promise<Map<string, NdaSummary>> {
   if (!isSupabaseConfigured()) return map;
   const { data, error } = await createAdminClient()
     .from(NDA_TABLE)
-    .select('invite_id, name, email, place, signed_at, doc_version, doc_hash');
+    .select('invite_id, name, birth_date, email, place, signed_at, doc_version, doc_hash');
   if (error || !data) return map;
   (data as NdaSummary[]).forEach((n) => map.set(n.invite_id, n));
   return map;

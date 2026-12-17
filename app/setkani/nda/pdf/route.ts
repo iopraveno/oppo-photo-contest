@@ -22,7 +22,7 @@ const pdfResponse = (pdf: Buffer, name: string) =>
 export async function GET(request: NextRequest) {
   const t = request.nextUrl.searchParams.get('t') || '';
   if (t === SAMPLE_TOKEN) {
-    const pdf = await ndaPdf([{ id: SAMPLE_TOKEN, name: 'Jana Ukázková', email: 'ukazka@example.com', place: '', signedAt: null, signature: null }]);
+    const pdf = await ndaPdf([{ id: SAMPLE_TOKEN, name: 'Jana Ukázková', birthDate: '', email: 'ukazka@example.com', place: '', signedAt: null, signature: null }]);
     return pdfResponse(pdf, 'ukazka');
   }
   const invite = await findInviteByToken(t);

@@ -19,9 +19,10 @@ export const metadata: Metadata = {
   referrer: 'no-referrer',
 };
 
-type Search = Promise<{ t?: string; chyba?: string; ukazka?: string; jmeno?: string; misto?: string }>;
+type Search = Promise<{ t?: string; chyba?: string; ukazka?: string; jmeno?: string; misto?: string; narozeni?: string }>;
 
 const ERRORS: Record<string, string> = {
+  narozeni: 'Datum narození nevypadá správně. Napište ho prosím jako den, měsíc a rok, třeba 28. 4. 1997. Podpis se kvůli bezpečnosti nepamatuje, nakreslete ho prosím znovu.',
   udaje: 'Doplňte prosím jméno, místo podpisu a potvrďte souhlas. Podpis se kvůli bezpečnosti nepamatuje, nakreslete ho prosím znovu.',
   podpis: 'Podpis se nepodařilo přečíst. Nakreslete ho prosím znovu.',
   ulozeni: 'Podpis se nepodařilo uložit. Zkuste to prosím za chvíli znovu, nebo nám zavolejte.',
@@ -37,7 +38,7 @@ function Steps({ done }: { done: boolean }) {
 }
 
 export default async function NdaPage({ searchParams }: { searchParams: Search }) {
-  const { t = '', chyba, ukazka, jmeno, misto } = await searchParams;
+  const { t = '', chyba, ukazka, jmeno, misto, narozeni } = await searchParams;
   const sample = t === SAMPLE_TOKEN;
   const invite: Invite | null = sample ? sampleInvite('yes') : t ? await findInviteByToken(t) : null;
 
@@ -97,7 +98,7 @@ export default async function NdaPage({ searchParams }: { searchParams: Search }
         <>
           <Steps done={false} />
           <p className="pw-rsvp-text">
-            Na ukázce uvidíte prototypy, které zatím nejsou veřejné. Proto vás před ní prosíme o podpis krátké dohody o mlčenlivosti. Doplňte jméno, přečtěte si ji a
+            Na ukázce uvidíte prototypy, které zatím nejsou veřejné. Proto vás před ní prosíme o podpis krátké dohody o mlčenlivosti. Doplňte jméno a datum narození, přečtěte si ji a
             podepište se prstem nebo myší.
           </p>
           <NdaForm
@@ -106,6 +107,7 @@ export default async function NdaPage({ searchParams }: { searchParams: Search }
             email={invite.email}
             defaultName={jmeno ?? invite.name ?? ''}
             defaultPlace={misto ?? 'Praha'}
+            defaultBirth={narozeni ?? ''}
             error={chyba ? ERRORS[chyba] : undefined}
           />
         </>

@@ -1,17 +1,17 @@
 // Text of the non-disclosure agreement for the closed preview, word for word from
-// "NDA_zakaznici_ukazka_20-12-2026.docx". Used by the signing page, the PDF and the document hash,
+// "NDA_zakaznici_ukazka_20-12-2026.docx", plus the participant's date of birth (cover, § 6 odst. 3, signature block). Used by the signing page, the PDF and the document hash,
 // so all three always show the same wording. **bold** marks the defined terms, as in the Word file.
 
 export const NDA = {
   /** Bump when the wording changes, so every signed copy says which text it was. */
-  version: '2026-12-17',
+  version: '2026-12-17b',
   title: 'Dohoda o mlčenlivosti',
   company: {
     name: 'JSwin s.r.o.',
     address: 'Na Pankráci 1618/30, Nusle (Praha 4), 140 00 Praha',
     /** Who signs for JSwin (shown in the signature block). Empty = a blank line to sign by hand. */
-    signatory: '',
-    role: '',
+    signatory: 'Jiabin Yang',
+    role: 'jednatel',
     place: 'Praha',
   },
   /** § 4 odst. 5: where the participant asks what they may share. */
@@ -89,7 +89,7 @@ export function ndaSections(): NdaSection[] {
         { text: 'Tato dohoda se řídí právem České republiky. Případné spory rozhodují obecné soudy České republiky.' },
         { text: 'Poruší-li Účastník tuto dohodu, může OPPO požadovat náhradu škody podle zákona.' },
         {
-          text: 'OPPO zpracovává jméno, e-mail a podpis Účastníka jen pro účely této dohody a organizace Ukázky, v souladu s předpisy o ochraně osobních údajů.',
+          text: 'OPPO zpracovává jméno, datum narození, e-mail a podpis Účastníka jen pro účely této dohody a organizace Ukázky, v souladu s předpisy o ochraně osobních údajů.',
         },
         { text: 'Tato dohoda nezakládá žádný závazek ke koupi Produktů ani jiné povinnosti nad rámec mlčenlivosti.' },
       ],
@@ -109,11 +109,12 @@ const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 export const itemLabel = (n: number) => `${LETTERS[n]})`;
 
 /** The whole agreement as plain text, as signed: the basis of the document fingerprint. */
-export function ndaPlainText(p: { name: string; email: string; place: string; date: string }) {
+export function ndaPlainText(p: { name: string; birthDate: string; email: string; place: string; date: string }) {
   const lines = [
     NDA.title.toUpperCase(),
     'mezi',
     p.name,
+    `nar. ${p.birthDate}`,
     'dále jen „Účastník“',
     'a',
     NDA.company.name,
@@ -130,7 +131,29 @@ export function ndaPlainText(p: { name: string; email: string; place: string; da
       para.items?.forEach((item, k) => lines.push(`${itemLabel(k)} ${item}`));
     });
   });
-  lines.push(`Účastník: ${p.place}, ${p.date}, ${p.name}, ${p.email}`);
+  lines.push(`Účastník: ${p.place}, ${p.date}, ${p.name}, nar. ${p.birthDate}, ${p.email}`);
   lines.push(`${NDA.company.name}: ${NDA.company.place}, ${p.date}, ${NDA.company.signatory}, ${NDA.company.role}`);
   return lines.join('\n').replace(/\*\*/g, '');
 }
+
+/** "28. 4. 1997" or "1997-04-28" typed by the guest, as ISO "1997-04-28"; null if it is not a real date of birth. */
+export function parseBirthDate(raw: string): string | null {
+  const v = raw.trim();
+  let d: number, m: number, y: number;
+  const cz = v.match(/^(\d{1,2})\s*[./-]\s*(\d{1,2})\s*[./-]\s*(\d{4})$/);
+  const iso = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (cz) [d, m, y] = [Number(cz[1]), Number(cz[2]), Number(cz[3])];
+  else if (iso) [y, m, d] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
+  else return null;
+  const date = new Date(Date.UTC(y, m - 1, d));
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return null;
+  const year = new Date().getFullYear();
+  if (y < year - 110 || y > year - 10) return null;
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+/** "1997-04-28" → "28. 4. 1997" */
+export const czDate = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return `${d}. ${m}. ${y}`;
+};

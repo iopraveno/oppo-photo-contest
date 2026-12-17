@@ -2,7 +2,7 @@ import 'server-only';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Document, Font, Image, Page, StyleSheet, Text, View, renderToBuffer } from '@react-pdf/renderer';
-import { NDA, NDA_INTRO, itemLabel, ndaSections, richParts, type NdaPara } from './text';
+import { NDA, NDA_INTRO, czDate, itemLabel, ndaSections, richParts, type NdaPara } from './text';
 
 // The agreement as a PDF, laid out like the Word original: logo on every page, a title page with the parties,
 // the six sections, both signature blocks and, for a signed copy, a page with the record of the electronic signature.
@@ -24,6 +24,8 @@ const logoData = () => (logo ??= readFileSync(join(DIR, 'oppo-logo.png')));
 export type NdaPdfInput = {
   id: string;
   name: string;
+  /** ISO date; empty for a copy printed to fill in by hand. */
+  birthDate: string;
   email: string;
   /** Empty for a copy printed to sign by hand. */
   place: string;
@@ -116,7 +118,7 @@ const s = StyleSheet.create({
   sign: { flex: 1 },
   signHead: { fontWeight: 600, marginBottom: 6 },
   row: { flexDirection: 'row', alignItems: 'flex-end', marginTop: 8 },
-  label: { width: 44, color: MUTED },
+  label: { width: 62, color: MUTED },
   value: {
     flex: 1,
     borderBottomWidth: 0.6,
@@ -229,6 +231,7 @@ function Agreement({ d, numbered }: { d: NdaPdfInput; numbered: boolean }) {
           <Text style={s.title}>{NDA.title.toUpperCase()}</Text>
           <Text>mezi</Text>
           <Text style={s.party}>{d.name}</Text>
+          <Text>nar. {d.birthDate ? czDate(d.birthDate) : '..............................'}</Text>
           <Text style={s.centered}>dále jen „Účastník“</Text>
           <Text style={{ marginTop: 22 }}>a</Text>
           <Text style={s.party}>{company.name}</Text>
@@ -269,7 +272,8 @@ function Agreement({ d, numbered }: { d: NdaPdfInput; numbered: boolean }) {
               <View style={s.signatureBox}>{d.signature && <Image src={d.signature} style={s.signatureImg} />}</View>
             </View>
             <Field label="Jméno:" value={d.name} />
-            <Field label="E-mail:" value={d.email} />
+            <Field label="Narozen(a):" value={d.birthDate ? czDate(d.birthDate) : ''} />
+              <Field label="E-mail:" value={d.email} />
           </View>
 
           <View style={s.sign}>
@@ -296,7 +300,7 @@ function Agreement({ d, numbered }: { d: NdaPdfInput; numbered: boolean }) {
           {[
             ['Dokument', `${NDA.title}, znění ${d.audit.version}`],
             ['Číslo dokumentu', d.id],
-            ['Účastník', `${d.name}, ${d.email}`],
+            ['Účastník', `${d.name}, nar. ${d.birthDate ? czDate(d.birthDate) : '-'}, ${d.email}`],
             ['Podepsáno', `${ndaDateTime(d.signedAt)} (čas v Praze), ${new Date(d.signedAt).toISOString()}`],
             [
               'Způsob podpisu',

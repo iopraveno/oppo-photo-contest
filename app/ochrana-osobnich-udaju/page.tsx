@@ -187,7 +187,7 @@ export default function PrivacyPage() {
           Údaje zpracovávají stejní zpracovatelé jako u soutěže (bod 4) a smažeme je nejpozději 30 dní po akci.
         </p>
         <p>
-          Hosté, kteří přijdou, podepisují dohodu o mlčenlivosti. U podpisu ukládáme jméno, e-mail, místo podpisu, podpis nakreslený na obrazovce, čas podpisu,
+          Hosté, kteří přijdou, podepisují dohodu o mlčenlivosti. U podpisu ukládáme jméno, datum narození, e-mail, místo podpisu, podpis nakreslený na obrazovce, čas podpisu,
           IP adresu a typ prohlížeče, abychom mohli doložit, kdo a kdy dohodu podepsal. Základem je uzavření a plnění této dohody (čl. 6 odst. 1 písm. b) GDPR).
           Podepsanou dohodu uchováváme po dobu, po kterou z ní plynou práva a povinnosti, tedy nejdéle dva roky od podpisu a poté ještě po dobu běhu promlčecích
           lhůt.

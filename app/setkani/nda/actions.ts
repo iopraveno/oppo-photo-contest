@@ -7,7 +7,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { finalAnswer, findInviteByToken, listInvites, SAMPLE_TOKEN, SETKANI_PATH, TABLE } from '@/lib/setkani';
 import { ndaSignedEmail, ndaTeamEmail } from '@/lib/setkani-email';
 import { sendMail } from '@/lib/mail';
-import { NDA } from '@/lib/nda/text';
+import { NDA, parseBirthDate } from '@/lib/nda/text';
 import { getNda, hasSignedNda, listNdas, NDA_TABLE, type NdaRecord } from '@/lib/nda/store';
 import { isSignaturePng, ndaFileName, ndaHash, signedPdf } from '@/lib/nda/sign';
 
@@ -25,6 +25,8 @@ export async function signNda(formData: FormData) {
   const token = String(formData.get('t') || '');
   const name = clean(formData.get('name'), 120);
   const place = clean(formData.get('place'), 80);
+  const birthRaw = clean(formData.get('birth'), 20);
+  const birthDate = parseBirthDate(birthRaw);
   const signature = String(formData.get('signature') || '');
   const agreed = formData.get('agree') === 'on';
 
@@ -35,8 +37,9 @@ export async function signNda(formData: FormData) {
   if (finalAnswer(invite) !== 'yes') redirect(`${SETKANI_PATH}?t=${invite.token}`);
   if (await hasSignedNda(invite.id)) redirect(`${PAGE}?t=${invite.token}`);
 
-  const retry = (chyba: string) => redirect(`${PAGE}?${new URLSearchParams({ t: invite.token, chyba, jmeno: name, misto: place }).toString()}`);
+  const retry = (chyba: string) => redirect(`${PAGE}?${new URLSearchParams({ t: invite.token, chyba, jmeno: name, misto: place, narozeni: birthRaw }).toString()}`);
   if (name.length < 3 || !place || !agreed) retry('udaje');
+  if (!birthDate) return retry('narozeni');
   if (!isSignaturePng(signature)) retry('podpis');
 
   const h = await headers();
@@ -44,6 +47,7 @@ export async function signNda(formData: FormData) {
   const record: NdaRecord = {
     invite_id: invite.id,
     name,
+    birth_date: birthDate,
     email: invite.email,
     place,
     signature,
@@ -51,7 +55,7 @@ export async function signNda(formData: FormData) {
     ip: (h.get('x-forwarded-for') || '').split(',')[0].trim() || h.get('x-real-ip') || null,
     user_agent: (h.get('user-agent') || '').slice(0, 400) || null,
     doc_version: NDA.version,
-    doc_hash: ndaHash({ name, email: invite.email, place, signedAt, signature }),
+    doc_hash: ndaHash({ name, birthDate, email: invite.email, place, signedAt, signature }),
   };
 
   const supabase = createAdminClient();

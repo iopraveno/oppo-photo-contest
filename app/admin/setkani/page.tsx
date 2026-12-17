@@ -67,6 +67,7 @@ revoke all on public.setkani_invites from anon, authenticated;`;
 const NDA_SQL = `create table if not exists public.setkani_nda (
   invite_id   uuid primary key references public.setkani_invites(id) on delete cascade,
   name        text not null,
+  birth_date  date not null,
   email       text not null,
   place       text not null,
   signature   text not null,
@@ -460,8 +461,8 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
               <h2 style={{ fontSize: 22, marginBottom: 8 }}>{t('4. Dohoda o mlčenlivosti (NDA)', '4. Non-disclosure agreement (NDA)')}</h2>
               <p className="small muted" style={{ maxWidth: '62em', margin: 0 }}>
                 {t(
-                  'Kdo potvrdí účast, toho web hned pošle podepsat dohodu: doplní jméno a místo, přečte si ji a podepíše se prstem nebo myší. Podepsané PDF hned dostane e-mailem host i adresy ze SETKANI_NOTIFY_EMAILS a tady si ho stáhneš u každého hosta. Kdo nepodepíše online, podepíše vytištěnou dohodu u vstupu.',
-                  'Whoever confirms is sent straight on to sign the agreement: they add their name and place, read it and sign with a finger or a mouse. The signed PDF goes by e-mail to the guest and to the addresses in SETKANI_NOTIFY_EMAILS, and you can download it here for each guest. Anyone who does not sign online signs a printed copy at the door.',
+                  'Kdo potvrdí účast, toho web hned pošle podepsat dohodu: doplní jméno, datum narození a místo, přečte si ji a podepíše se prstem nebo myší. Podepsané PDF hned dostane e-mailem host i adresy ze SETKANI_NOTIFY_EMAILS a tady si ho stáhneš u každého hosta. Kdo nepodepíše online, podepíše vytištěnou dohodu u vstupu.',
+                  'Whoever confirms is sent straight on to sign the agreement: they add their name, date of birth and place, read it and sign with a finger or a mouse. The signed PDF goes by e-mail to the guest and to the addresses in SETKANI_NOTIFY_EMAILS, and you can download it here for each guest. Anyone who does not sign online signs a printed copy at the door.',
                 )}
               </p>
               {!ndaOn ? (
