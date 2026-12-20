@@ -1,7 +1,7 @@
 import 'server-only';
 import { createAdminClient } from './supabase/admin';
 import { isSupabaseConfigured } from './env';
-import { PHOTOWALK, SETKANI, SITE_URL } from './config';
+import { PHOTOWALK, SETKANI, SETKANI_THANKS, SITE_URL } from './config';
 import { googleCalendarLink, icsFile, type CalendarEvent } from './calendar';
 import { SURVEY_VERSIONS, listResponses } from './survey-data';
 
@@ -31,7 +31,15 @@ export type Invite = {
   invite_viewed_at?: string | null;
   reminder_opened_at?: string | null;
   reminder_viewed_at?: string | null;
+  // From supabase/setkani-podekovani.sql; missing until that migration runs.
+  thanks_sent_at?: string | null;
+  storage_pick?: StoragePick | null;
+  storage_pick_at?: string | null;
 };
+
+/** Answer to the question in the thank-you e-mail: 256 GB for 5 000 Kč less, or 512 GB. */
+export type StoragePick = '256' | '512';
+export const isStoragePick = (v: unknown): v is StoragePick => v === '256' || v === '512';
 
 /** First open of an e-mail (tracking image) or first visit of the guest's page from it. */
 export type Seen = 'invite_opened_at' | 'invite_viewed_at' | 'reminder_opened_at' | 'reminder_viewed_at';
@@ -98,6 +106,41 @@ export async function markSeen(token: string, column: Seen) {
 /** Signing page of the non-disclosure agreement, and the signed copy as a PDF. */
 export const ndaUrl = (token: string) => `${SETKANI_URL}/nda?t=${encodeURIComponent(token)}`;
 export const ndaPdfUrl = (token: string) => `${SETKANI_URL}/nda/pdf?t=${encodeURIComponent(token)}`;
+
+/** One-click answer from the thank-you e-mail. The page saves it (scanners that only fetch the link save nothing). */
+export const pollUrl = (token: string, pick: StoragePick) => `${SETKANI_URL}/anketa?t=${encodeURIComponent(token)}&v=${pick}`;
+
+/** True once supabase/setkani-podekovani.sql has run. */
+export async function thanksReady() {
+  if (!isSupabaseConfigured()) return false;
+  const { error } = await createAdminClient().from(TABLE).select('thanks_sent_at, storage_pick').limit(1);
+  return !error;
+}
+
+/** Saves the latest answer to the storage question. */
+export async function saveStoragePick(token: string, pick: StoragePick) {
+  if (!UUID.test(token) || !isSupabaseConfigured()) return false;
+  const { data, error } = await createAdminClient()
+    .from(TABLE)
+    .update({ storage_pick: pick, storage_pick_at: new Date().toISOString() })
+    .eq('event', SETKANI.slug)
+    .eq('token', token)
+    .select('id');
+  if (error) console.error('setkani storage pick not saved (is supabase/setkani-podekovani.sql applied?):', error.message);
+  return !error && (data?.length ?? 0) > 0;
+}
+
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** Said yes but did not come (SETKANI_THANKS.absent): matched by name, or by both words in the e-mail. */
+export function wasAbsent(i: Pick<Invite, 'name' | 'email'>) {
+  const name = plain(i.name);
+  const email = plain(i.email.split('@')[0]);
+  return SETKANI_THANKS.absent.some((who) => {
+    const words = plain(who).split(' ');
+    return name === words.join(' ') || words.every((w) => name.split(' ').includes(w)) || words.every((w) => email.includes(w));
+  });
+}
 
 /** Address of the tracking image in an e-mail. */
 export const pixelUrl = (token: string, kind: 'pozvanka' | 'pripominka') => `${SETKANI_URL}/otevreno.gif?t=${encodeURIComponent(token)}&k=${kind}`;

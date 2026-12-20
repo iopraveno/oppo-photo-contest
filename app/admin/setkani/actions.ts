@@ -14,11 +14,12 @@ import {
   setkaniReady,
   surveyGuests,
   TABLE,
+  thanksReady,
   type Answer,
   type Invite,
   type InviteSource,
 } from '@/lib/setkani';
-import { inviteEmail, ndaRequestEmail, reminderEmail } from '@/lib/setkani-email';
+import { inviteEmail, ndaRequestEmail, reminderEmail, thanksEmail } from '@/lib/setkani-email';
 import { listNdas, ndaReady } from '@/lib/nda/store';
 import { sendMail } from '@/lib/mail';
 import { adminLang } from '@/lib/admin-lang-server';
@@ -315,6 +316,55 @@ export async function sendNdaRequestTest() {
     ok: t(
       `Ukázka žádosti o podpis odešla na ${user.email}. Tlačítko v ní otevře ukázkovou stránku, nic se neuloží.`,
       `Sample signing request sent to ${user.email}. Its button opens a sample page, nothing is saved.`,
+    ),
+  });
+}
+
+// --- Thank-you after the event: discount code and the storage question ---
+
+/** Goes to the ticked guests (everyone who was coming, minus those unticked as absent) who have not had it yet. */
+export async function sendThanks(formData: FormData) {
+  await requireSetkaniAdmin();
+  const { t } = await adminLang();
+  await ensureReady(t);
+  if (!(await thanksReady())) {
+    back({ err: t('Nejdřív je potřeba v Supabase spustit supabase/setkani-podekovani.sql (kód je v kroku 5).', 'First run supabase/setkani-podekovani.sql in Supabase (the code is in step 5).') });
+  }
+  const ticked = new Set(formData.getAll('id').map(String));
+  const targets = (await listInvites()).filter((i) => ticked.has(i.id) && finalAnswer(i) === 'yes' && !i.thanks_sent_at);
+  if (targets.length === 0) back({ err: t('Nikdo vybraný, nebo už všichni vybraní poděkování dostali.', 'Nobody ticked, or everyone ticked has already had it.') });
+
+  let sent = 0;
+  const failed: string[] = [];
+  for (const i of targets) {
+    const res = await sendMail({ ...thanksEmail(i.token), to: i.email });
+    if (res.ok) {
+      sent += 1;
+      await createAdminClient().from(TABLE).update({ thanks_sent_at: new Date().toISOString() }).eq('id', i.id);
+    } else failed.push(`${i.email} (${res.error})`);
+  }
+  revalidatePath(PATH);
+  if (failed.length) {
+    back({
+      err: t(
+        `Poděkování odešlo ${people(sent, t)}. Nepodařilo se: ${failed.join(', ')}. Zkus to znovu, odejde jen jim.`,
+        `Thank-you sent to ${people(sent, t)}. Failed: ${failed.join(', ')}. Try again, it will only go to them.`,
+      ),
+    });
+  }
+  back({ ok: t(`Poděkování se slevou a otázkou odešlo ${people(sent, t)}. Odpovědi uvidíš v kroku 5.`, `Thank-you with the code and the question sent to ${people(sent, t)}. Answers show in step 5.`) });
+}
+
+export async function sendThanksTest() {
+  const user = await requireSetkaniAdmin();
+  const { t } = await adminLang();
+  const mail = thanksEmail(SAMPLE_TOKEN);
+  const res = await sendMail({ ...mail, subject: `[TEST] ${mail.subject}`, to: user.email });
+  if (!res.ok) back({ err: `${t('Ukázku se nepodařilo odeslat', 'The sample could not be sent')}: ${res.error}` });
+  back({
+    ok: t(
+      `Ukázka poděkování odešla na ${user.email}. Tlačítka v ní otevřou ukázkovou stránku, nic se neuloží.`,
+      `Sample thank-you sent to ${user.email}. Its buttons open a sample page, nothing is saved.`,
     ),
   });
 }

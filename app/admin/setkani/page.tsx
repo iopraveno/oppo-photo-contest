@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requireSetkaniAdmin } from '@/lib/auth';
 import PageHead from '@/components/admin/PageHead';
-import { SETKANI } from '@/lib/config';
-import { atStart, finalAnswer, listInvites, SAMPLE_TOKEN, setkaniReady, trackingReady, type Answer, type Invite } from '@/lib/setkani';
-import { inviteEmail, reminderEmail } from '@/lib/setkani-email';
+import { SETKANI, SETKANI_THANKS } from '@/lib/config';
+import { atStart, finalAnswer, listInvites, SAMPLE_TOKEN, setkaniReady, thanksReady, trackingReady, wasAbsent, type Answer, type Invite } from '@/lib/setkani';
+import { inviteEmail, reminderEmail, thanksEmail } from '@/lib/setkani-email';
 import { listNdas, ndaReady, type NdaSummary } from '@/lib/nda/store';
 import { NDA } from '@/lib/nda/text';
 import { adminLang } from '@/lib/admin-lang-server';
@@ -24,6 +24,8 @@ import {
   sendNdaRequests,
   sendNdaRequestTest,
   sendReminderTest,
+  sendThanks,
+  sendThanksTest,
 } from './actions';
 import SubmitButton from '@/components/SubmitButton';
 import Flash from '@/components/admin/Flash';
@@ -80,6 +82,11 @@ const NDA_SQL = `create table if not exists public.setkani_nda (
 
 alter table public.setkani_nda enable row level security;
 revoke all on public.setkani_nda from anon, authenticated;`;
+
+const THANKS_SQL = `alter table public.setkani_invites
+  add column if not exists thanks_sent_at  timestamptz,
+  add column if not exists storage_pick    text check (storage_pick in ('256', '512')),
+  add column if not exists storage_pick_at timestamptz;`;
 
 const TRACKING_SQL = `alter table public.setkani_invites
   add column if not exists invite_opened_at   timestamptz,
@@ -236,6 +243,12 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
   const started = new Date() >= new Date(SETKANI.start);
   // The e-mails stay Czech; the admin quotes their real subject.
   const reminderSubject = reminderEmail(SAMPLE_TOKEN).subject;
+  const thanksSubject = thanksEmail(SAMPLE_TOKEN).subject;
+  const thanksOn = ready && (await thanksReady());
+  const thanksSent = coming.filter((i) => i.thanks_sent_at).length;
+  const toThank = coming.filter((i) => !i.thanks_sent_at && !wasAbsent(i)).length;
+  const pick256 = coming.filter((i) => i.storage_pick === '256').length;
+  const pick512 = coming.filter((i) => i.storage_pick === '512').length;
   const inviteSubject = inviteEmail('').subject;
 
   return (
@@ -506,6 +519,62 @@ export default async function SetkaniAdmin({ searchParams }: { searchParams: Sea
                   {t('Vytisknout nepodepsané', 'Print unsigned')}{ndaMissing ? ` (${ndaMissing})` : ''}
                 </a>
                 <a className="btn btn-ghost btn-small" href="/admin/setkani/nda?prazdna=1" target="_blank" rel="noopener noreferrer">{t('Prázdná dohoda', 'Blank agreement')}</a>
+              </div>
+            </div>
+
+            <div className="card">
+              <h2 style={{ fontSize: 22, marginBottom: 8 }}>{t('5. Poděkování, sleva a otázka', '5. Thank-you, discount and question')}</h2>
+              <p className="small muted" style={{ maxWidth: '62em', margin: 0 }}>
+                {t(
+                  `Po akci. E-mail „${thanksSubject}“ se slevovým kódem ${SETKANI_THANKS.code} a otázkou, jestli by si vzali 256 GB o 5 000 Kč levněji, nebo radši 512 GB. Odpověď je jedno kliknutí v e-mailu a hned se uloží sem. Odejde jen zaškrtnutým, a kdo ho už dostal, tomu znovu nepřijde. Kdo na akci nebyl, má zaškrtnutí předem zrušené.`,
+                  `After the event. The e-mail "${thanksSubject}" with the discount code ${SETKANI_THANKS.code} and the question whether they would take 256 GB for 5 000 Kč less or rather 512 GB. Answering is one click in the e-mail and is saved here straight away. It only goes to the ticked guests and never twice to anyone. Guests who did not come are unticked in advance.`,
+                )}
+              </p>
+              {!thanksOn ? (
+                <div className="alert alert-info" style={{ marginTop: 16 }}>
+                  {t(
+                    'Jednou je potřeba v Supabase (SQL Editor → New query) spustit tenhle kód. Je i v repu jako supabase/setkani-podekovani.sql. Pak se tady objeví tlačítko na odeslání.',
+                    'Run this once in Supabase (SQL Editor → New query). It is also in the repo as supabase/setkani-podekovani.sql. The send button shows up here afterwards.',
+                  )}
+                  <pre className="pw-sql">{THANKS_SQL}</pre>
+                </div>
+              ) : (
+                <>
+                  <div className="stats" style={{ marginTop: 18 }}>
+                    <div className="stat"><div className="stat-num">{thanksSent}</div><div className="muted">{t('poděkování odešlo', 'thank-you sent')}</div></div>
+                    <div className="stat"><div className="stat-num">{pick256}</div><div className="muted">{t('256 GB, o 5 000 Kč levněji', '256 GB, 5 000 Kč less')}</div></div>
+                    <div className="stat"><div className="stat-num">{pick512}</div><div className="muted">{t('radši 512 GB', 'rather 512 GB')}</div></div>
+                    <div className="stat"><div className="stat-num">{Math.max(thanksSent - pick256 - pick512, 0)}</div><div className="muted">{t('zatím neodpovědělo', 'no answer yet')}</div></div>
+                  </div>
+                  <form action={sendThanks} style={{ marginTop: 18 }}>
+                    <div style={{ display: 'grid', gap: 6 }}>
+                      {coming.map((i) => {
+                        const absent = wasAbsent(i);
+                        return (
+                          <label key={i.id} className="small" style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap', opacity: i.thanks_sent_at ? 0.6 : 1 }}>
+                            <input type="checkbox" name="id" value={i.id} defaultChecked={!absent && !i.thanks_sent_at} disabled={Boolean(i.thanks_sent_at)} />
+                            <strong>{i.name || i.email}</strong>
+                            {i.name && <span className="muted">{i.email}</span>}
+                            {absent && <span className="att att-no">{t('nebyl(a) na akci', 'did not come')}</span>}
+                            {i.thanks_sent_at && <span className="muted">{t('odesláno', 'sent')} {d.stamp(i.thanks_sent_at)}</span>}
+                            {i.storage_pick && <span className="att att-yes">{i.storage_pick === '256' ? t('256 GB levněji', '256 GB cheaper') : '512 GB'}</span>}
+                          </label>
+                        );
+                      })}
+                    </div>
+                    <div className="row-actions" style={{ marginTop: 16 }}>
+                      <SubmitButton className="btn btn-black btn-small" disabled={toThank === 0}>
+                        {t('Poslat poděkování zaškrtnutým', 'Send thank-you to the ticked')}{toThank ? ` (${toThank})` : ''}
+                      </SubmitButton>
+                    </div>
+                  </form>
+                </>
+              )}
+              <div className="row-actions" style={{ marginTop: 10 }}>
+                <form action={sendThanksTest}>
+                  <SubmitButton className="btn btn-ghost btn-small">{t('Ukázku na', 'Sample to')} {user.email}</SubmitButton>
+                </form>
+                <a className="btn btn-ghost btn-small" href="/setkani/anketa?t=ukazka&v=256" target="_blank" rel="noopener noreferrer">{t('Ukázka stránky', 'Sample page')}</a>
               </div>
             </div>
 

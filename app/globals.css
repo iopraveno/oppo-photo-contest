@@ -697,3 +697,8 @@ html:has([data-anketa]), body:has([data-anketa]) { background: #f7f7f9; }
   .sk-sign-pad { height: 170px; }
   .sk-nda-status .btn { width: 100%; }
 }
+
+/* /setkani/anketa: the answer from the thank-you e-mail */
+.sk-pick { margin: 22px 0 18px; padding: 20px 22px; border-radius: 16px; background: #F0ECE5; }
+.sk-pick-label { margin: 0 0 4px; font-size: 13px; color: #5F5A53; }
+.sk-pick-value { margin: 0 0 6px; font-size: 24px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }

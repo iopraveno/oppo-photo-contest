@@ -1,8 +1,8 @@
 import 'server-only';
-import { ORGANIZER, SETKANI, SITE_URL } from './config';
+import { ORGANIZER, SETKANI, SETKANI_THANKS, SITE_URL } from './config';
 import { NDA } from './nda/text';
 import {
-  atStart, dayLabel, dayLabelCap, googleCalendarUrl, inviteUrl, ndaPdfUrl, ndaUrl, onDay, onWeekday, pixelUrl, reminderUrl, SETKANI_URL, timeLabel, type Invite,
+  atStart, dayLabel, dayLabelCap, googleCalendarUrl, inviteUrl, ndaPdfUrl, ndaUrl, onDay, onWeekday, pixelUrl, pollUrl, reminderUrl, SETKANI_URL, timeLabel, type Invite,
 } from './setkani';
 import type { Mail } from './mail';
 
@@ -15,7 +15,7 @@ const ORANGE = '#F07C2E';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-function layout(opts: { preheader: string; title: string; headline: string; body: string; footer?: string; pixel?: string }) {
+function layout(opts: { preheader: string; title: string; headline: string; body: string; footer?: string; pixel?: string; label?: string }) {
   return `<!DOCTYPE html>
 <html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="x-apple-disable-message-reformatting"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">
@@ -31,7 +31,7 @@ function layout(opts: { preheader: string; title: string; headline: string; body
   <tr><td class="px" style="background-color:#0E0E0D;padding:30px 40px 0 40px;">
     <table ${T} width="100%"><tr>
       <td><img src="${LOGO}" width="96" height="23" alt="OPPO" style="display:block;width:96px;height:23px;color:#F2EFEA;font-family:Arial,sans-serif;font-size:18px;font-weight:bold;"></td>
-      <td align="right" style="${F}font-size:13px;line-height:18px;color:#9A958C;">Pozvánka&nbsp;&nbsp;<span style="color:${ORANGE};">&#9679;</span>&nbsp;&nbsp;Praha</td>
+      <td align="right" style="${F}font-size:13px;line-height:18px;color:#9A958C;">${opts.label ?? 'Pozvánka'}&nbsp;&nbsp;<span style="color:${ORANGE};">&#9679;</span>&nbsp;&nbsp;Praha</td>
     </tr></table>
   </td></tr>
   <tr><td class="px" style="background-color:#0E0E0D;padding:64px 40px 56px 40px;">
@@ -386,5 +386,85 @@ export function ndaTeamEmail(i: { name: string; email: string }, signed: number,
     subject: `NDA podepsáno: ${i.name}`,
     html: `<div style="${F}font-size:15px;line-height:24px;color:#141414;">${lines.map((l) => esc(l)).join('<br>')}</div>`,
     text: lines.join('\n'),
+  };
+}
+
+/**
+ * After the preview: thanks, the discount code for the e-shop and one question with two buttons.
+ * Each button opens /setkani/anketa, which saves the answer straight away (one click, nothing else to do).
+ */
+export function thanksEmail(token: string): Mail {
+  const { code, eshopUrl, offers } = SETKANI_THANKS;
+  const pick256 = pollUrl(token, '256');
+  const pick512 = pollUrl(token, '512');
+  const lead = 'ještě jednou díky, že jste v neděli přišli na uzavřenou ukázku a řekli nám na rovinu, co si o novinkách myslíte. Vaše postřehy posíláme přímo do OPPO.';
+  const offerRows = offers.length
+    ? `<table ${T} width="100%" style="margin-top:16px;">${offers
+        .map(
+          ([what, how], i) => `<tr>
+        <td style="${i ? 'border-top:1px solid #3A3733;' : ''}padding:10px 0;${F}font-size:15px;line-height:22px;color:#F2EFEA;">${esc(what)}</td>
+        <td align="right" style="${i ? 'border-top:1px solid #3A3733;' : ''}padding:10px 0 10px 16px;${F}font-size:15px;line-height:22px;font-weight:700;color:${ORANGE};white-space:nowrap;">${esc(how)}</td>
+      </tr>`,
+        )
+        .join('')}</table>`
+    : '';
+  const voucher = `<table ${T} width="100%" style="margin-top:24px;background-color:#0E0E0D;border-radius:14px;"><tr><td style="padding:24px 28px;${F}">
+      <div style="font-size:13px;line-height:18px;color:#9A958C;">Slevový kód na e-shop OPPO</div>
+      <div style="padding-top:6px;font-family:'SFMono-Regular',Menlo,Consolas,monospace;font-size:30px;line-height:36px;font-weight:700;letter-spacing:3px;color:#FFFFFF;">${esc(code)}</div>
+      ${offerRows}
+    </td></tr></table>`;
+  const question = 'Kdyby široký telefon, který jste měli v ruce, byl i ve verzi s 256 GB o 5 000 Kč levnější, kterou byste si vybrali?';
+  const body = `
+    ${h1('Díky, že jste přišli')}
+    ${p('Dobrý den,', 22)}
+    ${p(lead)}
+    ${p('Jako poděkování pro vás máme slevový kód na e-shop OPPO.')}
+    ${voucher}
+    <div style="padding-top:22px;">${button(eshopUrl, 'Nakupovat na e-shopu OPPO', false)}</div>
+    ${muted('Kód stačí zadat při objednávce.', 4)}
+    <div style="margin-top:34px;padding-top:28px;border-top:1px solid #DDD6CC;">
+      <div style="${F}font-size:20px;line-height:28px;font-weight:700;color:#141414;">Ještě jedna rychlá otázka</div>
+      ${p(question.replace('5 000 Kč', '5&nbsp;000&nbsp;Kč').replace('256 GB', '256&nbsp;GB'), 10)}
+      <div style="padding-top:20px;">
+        ${button(pick256, '256&nbsp;GB, o&nbsp;5&nbsp;000&nbsp;Kč levněji', true)}
+        ${button(pick512, 'Radši 512&nbsp;GB', true)}
+      </div>
+      ${muted('Stačí kliknout na jedno tlačítko, odpověď se hned uloží.', 6)}
+    </div>
+    ${SETKANI.noPhotos ? muted('Novinky jsou dál pod dohodou o mlčenlivosti, kterou jste podepsali. Díky, že je zatím necháte mezi námi.', 28) : ''}
+    ${p('Ještě jednou díky,<br><strong>tým OPPO Česko</strong>', 24)}`;
+  const text = [
+    'Díky, že jste přišli',
+    '',
+    'Dobrý den,',
+    lead,
+    '',
+    'Jako poděkování pro vás máme slevový kód na e-shop OPPO.',
+    `Slevový kód: ${code}`,
+    ...offers.map(([what, how]) => `- ${what}: ${how}`),
+    `E-shop: ${eshopUrl}`,
+    'Kód stačí zadat při objednávce.',
+    '',
+    'Ještě jedna rychlá otázka:',
+    question,
+    `256 GB, o 5 000 Kč levněji: ${pick256}`,
+    `Radši 512 GB: ${pick512}`,
+    '',
+    'Novinky jsou dál pod dohodou o mlčenlivosti, kterou jste podepsali. Díky, že je zatím necháte mezi námi.',
+    '',
+    'Ještě jednou díky,',
+    'tým OPPO Česko',
+  ].join('\n');
+  return {
+    to: '',
+    subject: `Díky za neděli: váš slevový kód ${code} a jedna otázka`,
+    html: layout({
+      preheader: `Slevový kód ${code} na e-shop OPPO a jedna otázka na jedno kliknutí.`,
+      title: 'Díky za ukázku novinek OPPO',
+      headline: 'Díky<br>za neděli.',
+      label: 'Poděkování',
+      body,
+    }),
+    text,
   };
 }

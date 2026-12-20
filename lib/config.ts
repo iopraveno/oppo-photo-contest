@@ -116,6 +116,16 @@ export const SETKANI = {
   noPhotos: true,
 } as const;
 
+// After the preview: thank-you e-mail with a discount code and a one-click question about the storage version.
+export const SETKANI_THANKS = {
+  code: 'WIDEE',
+  eshopUrl: 'https://www.oppo.com/cz/store/',
+  // What the code gives, from the e-shop setup: [product, discount]. Empty = one general line in the e-mail.
+  offers: [] as readonly (readonly [string, string])[],
+  // Said yes but did not come: unticked in the admin, so the thank-you does not go to them.
+  absent: ['Radek Lux'],
+} as const;
+
 // Organizer of the contest and controller of personal data (from ARES).
 export const ORGANIZER = {
   name: 'Jswin s.r.o.',
