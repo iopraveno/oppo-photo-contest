@@ -121,7 +121,13 @@ export const SETKANI_THANKS = {
   code: 'WIDEE',
   eshopUrl: 'https://www.oppo.com/cz/store/',
   // What the code gives, from the e-shop setup: [product, discount]. Empty = one general line in the e-mail.
-  offers: [] as readonly (readonly [string, string])[],
+  offers: [
+    ['Find X10 Pro Max', '−3 000 Kč'],
+    ['Find X10 (512 GB)', '−2 500 Kč'],
+    ['Reno 16', '−500 Kč'],
+    ['OPPO Pad5 Pro', '−1 500 Kč'],
+    ['Sluchátka a hodinky, při nákupu od 1 500 Kč', '−500 Kč'],
+  ] as readonly (readonly [string, string])[],
   // Said yes but did not come: unticked in the admin, so the thank-you does not go to them.
   absent: ['Radek Lux'],
 } as const;
